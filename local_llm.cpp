@@ -93,7 +93,8 @@ Java_ru_doronkino_garden_LocalModelBridge_nativeGenerate(JNIEnv *env, jclass, js
         constexpr uint32_t context_size = 4096;
         llama_context_params context_params = llama_context_default_params();
         context_params.n_ctx = context_size;
-        context_params.n_batch = 512;
+        context_params.n_batch = context_size;
+        context_params.n_ubatch = 512;
         const int threads = std::max(2, std::min(4, static_cast<int>(std::thread::hardware_concurrency())));
         context_params.n_threads = threads;
         context_params.n_threads_batch = threads;
