@@ -179,12 +179,17 @@ public final class LocalModelBridge {
     }
 
     @JavascriptInterface
-    public String saveGeminiApiKey(String apiKey) {
-        if (closed || apiKey == null || apiKey.trim().length() < 20 || apiKey.length() > 256) {
-            return "{\"ok\":false,\"message\":\"Проверьте API-ключ Gemini.\"}";
+    public String saveYandexCredentials(String apiKey, String folderId) {
+        if (closed || apiKey == null || apiKey.trim().length() < 20 || apiKey.length() > 256
+                || folderId == null || !folderId.trim().matches("[a-z0-9-]{10,64}")) {
+            return "{\"ok\":false,\"message\":\"Проверьте API-ключ и ID каталога Yandex Cloud.\"}";
         }
         try {
-            CloudAIStorage.put(activity, "api_key", apiKey.trim());
+            JSONObject credentials = new JSONObject()
+                    .put("api_key", apiKey.trim())
+                    .put("folder_id", folderId.trim());
+            CloudAIStorage.put(activity, "yandex_credentials", credentials.toString());
+            CloudAIStorage.remove(activity, "api_key");
             String dailyPrompt = CloudAIStorage.get(activity, "daily_prompt");
             if (dailyPrompt != null && !dailyPrompt.isEmpty()) {
                 DailyAnalysisScheduler.scheduleNext(activity);
@@ -206,17 +211,23 @@ public final class LocalModelBridge {
     }
 
     @JavascriptInterface
-    public boolean hasGeminiApiKey() {
+    public boolean hasYandexCredentials() {
         try {
-            String key = CloudAIStorage.get(activity, "api_key");
-            return key != null && !key.isEmpty();
+            String value = CloudAIStorage.get(activity, "yandex_credentials");
+            if (value == null || value.isEmpty()) {
+                return false;
+            }
+            JSONObject credentials = new JSONObject(value);
+            return !credentials.optString("api_key", "").isEmpty()
+                    && !credentials.optString("folder_id", "").isEmpty();
         } catch (Exception error) {
             return false;
         }
     }
 
     @JavascriptInterface
-    public void deleteGeminiApiKey() {
+    public void deleteYandexCredentials() {
+        CloudAIStorage.remove(activity, "yandex_credentials");
         CloudAIStorage.remove(activity, "api_key");
         CloudAIStorage.remove(activity, "daily_prompt");
         DailyAnalysisScheduler.cancel(activity);
@@ -229,12 +240,12 @@ public final class LocalModelBridge {
         }
         try {
             CloudAIStorage.put(activity, "daily_prompt", prompt);
-            if (hasGeminiApiKey()) {
+            if (hasYandexCredentials()) {
                 DailyAnalysisScheduler.scheduleNext(activity);
                 return "{\"ok\":true,\"message\":\"Ежедневный анализ запланирован около полуночи.\"}";
             }
             DailyAnalysisScheduler.cancel(activity);
-            return "{\"ok\":false,\"message\":\"Сохраните Gemini API-ключ, чтобы включить ночной анализ.\"}";
+            return "{\"ok\":false,\"message\":\"Сохраните настройки YandexGPT, чтобы включить ночной анализ.\"}";
         } catch (Exception error) {
             try {
                 return new JSONObject().put("ok", false)
@@ -257,17 +268,17 @@ public final class LocalModelBridge {
     }
 
     @JavascriptInterface
-    public void generateGemini(String requestId, String prompt) {
+    public void generateYandexGPT(String requestId, String prompt) {
         if (closed || prompt == null || prompt.trim().isEmpty() || prompt.length() > 18_000) {
-            postReply(requestId, "", "Запрос слишком длинный для Gemini.");
+            postReply(requestId, "", "Запрос слишком длинный для YandexGPT.");
             return;
         }
         cloudExecutor.execute(() -> {
             try {
-                postReply(requestId, GeminiClient.generate(activity, prompt), null);
+                postReply(requestId, YandexGPTClient.generate(activity, prompt), null);
             } catch (Exception error) {
                 postReply(requestId, "", error.getMessage() == null
-                        ? "Не удалось связаться с Gemini." : error.getMessage());
+                        ? "Не удалось связаться с YandexGPT." : error.getMessage());
             }
         });
     }

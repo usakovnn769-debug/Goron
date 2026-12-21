@@ -706,38 +706,38 @@ const localModelReplies=new Map();
 function setupLocalModelUI(){
  const section=$('assistant'),panel=section?.querySelector('.panel'),dashboard=$('dashboard');if(!panel)return;
  const cloudCard=panel.querySelector('#openrouterStatus')?.closest('.panel');if(cloudCard)cloudCard.remove();
- const heading=panel.querySelector('h2');if(heading)heading.textContent='ИИ-помощник участка · Gemini и локальный режим';
- const intro=panel.querySelector(':scope > p');if(intro)intro.textContent='Gemini отвечает на серверах Google быстрее, когда настроен API-ключ. Выбранные разделы отправляются Google для обработки. Если сеть или бесплатная квота недоступны, приложение использует локальную модель, если она установлена.';
- const card=document.createElement('div');card.className='local-model-card';card.innerHTML='<strong>Локальная модель Qwen2.5 1.5B · запасной режим</strong><p class="muted">Работает на телефоне без интернета после загрузки. Модель и лицензия: <a href="https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF" target="_blank" rel="noopener">Qwen2.5 1.5B</a>.</p><div class="model-progress" aria-hidden="true"><i id="localModelProgress"></i></div><p id="localModelStatus" class="model-status" role="status" aria-live="polite">Проверяю доступность локальной модели…</p><div class="actions"><button type="button" class="primary" id="downloadLocalModel">Скачать запасную модель</button><button type="button" id="deleteLocalModel">Удалить модель</button></div><div class="cloud-ai-settings"><strong>Быстрый облачный ИИ · Gemini</strong><p class="muted">Нужен бесплатный API-ключ Google AI Studio. Запрос и выбранные ниже разделы отправляются Google по HTTPS для обработки. HTTPS защищает передачу, но не гарантирует, что провайдер не сохранит запрос. Бесплатная квота и условия могут меняться; не включайте платную оплату, если не хотите расходов.</p><p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Получить Gemini API-ключ</a></p><label for="geminiApiKey">API-ключ (хранится зашифрованным на этом телефоне)</label><input id="geminiApiKey" type="password" autocomplete="off" placeholder="Вставьте ключ Gemini" style="width:100%"><div class="actions"><button type="button" class="primary" id="saveGeminiKey">Сохранить ключ</button><button type="button" id="deleteGeminiKey">Отключить Gemini</button></div><p id="geminiStatus" class="model-status" role="status" aria-live="polite">Gemini не настроен. Будет использована локальная модель, если она установлена.</p><b>Какие разделы передавать</b><div class="ai-section-options"><label><input type="checkbox" data-ai-section="site" checked>Общие сведения и севооборот</label><label><input type="checkbox" data-ai-section="beds" checked>Грядки</label><label><input type="checkbox" data-ai-section="plants" checked>Растения</label><label><input type="checkbox" data-ai-section="harvest" checked>Урожай</label><label><input type="checkbox" data-ai-section="seasonEntries" checked>Сезоны</label><label><input type="checkbox" data-ai-section="work" checked>Работы</label><label><input type="checkbox" data-ai-section="problems" checked>Проблемы</label><label><input type="checkbox" data-ai-section="potatoes" checked>Картофель</label><label><input type="checkbox" data-ai-section="buildings" checked>Постройки</label><label><input type="checkbox" data-ai-section="other" checked>Объекты</label><label><input type="checkbox" data-ai-section="zones" checked>Зоны</label><label><input type="checkbox" data-ai-section="costs" checked>Расходы</label><label><input type="checkbox" data-ai-section="economyUses" checked>Использование урожая</label><label><input type="checkbox" data-ai-section="prices" checked>Цены</label><label><input type="checkbox" data-ai-section="objectNotes" checked>Заметки по объектам</label><label><input type="checkbox" data-ai-section="appleTrees" checked>Яблони</label><label><input type="checkbox" data-ai-section="development" checked>Развитие</label></div><p id="dailyAnalysisStatus" class="model-status" role="status" aria-live="polite">Ежедневный анализ ещё не настроен.</p></div></div>';
+ const heading=panel.querySelector('h2');if(heading)heading.textContent='ИИ-помощник участка · YandexGPT и локальный режим';
+ const intro=panel.querySelector(':scope > p');if(intro)intro.textContent='YandexGPT — облачная модель Яндекса (технология Алисы). После настройки API-ключа и каталога выбранные разделы отправляются в Yandex Cloud; при ошибке приложение использует локальную Qwen, если она установлена.';
+ const card=document.createElement('div');card.className='local-model-card';card.innerHTML='<strong>Локальная модель Qwen2.5 1.5B · запасной режим</strong><p class="muted">Работает на телефоне без интернета после загрузки. Модель и лицензия: <a href="https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF" target="_blank" rel="noopener">Qwen2.5 1.5B</a>.</p><div class="model-progress" aria-hidden="true"><i id="localModelProgress"></i></div><p id="localModelStatus" class="model-status" role="status" aria-live="polite">Проверяю доступность локальной модели…</p><div class="actions"><button type="button" class="primary" id="downloadLocalModel">Скачать запасную модель</button><button type="button" id="deleteLocalModel">Удалить модель</button></div><div class="cloud-ai-settings"><strong>Облачный ИИ · YandexGPT (технология Алисы)</strong><p class="muted">Нужны API-ключ и ID каталога Yandex Cloud. Выбранные ниже разделы отправляются в Yandex Cloud по HTTPS. Возможна платная тарификация: проверьте цены и лимиты в аккаунте до использования. HTTPS защищает передачу, но не гарантирует, что провайдер не сохранит запрос.</p><p>В облачной консоли создайте каталог и сервисный аккаунт, выдайте ему доступ к Foundation Models и выпустите API-ключ. Скопируйте ID каталога — оба значения нужны приложению.</p><p><a href="https://console.yandex.cloud/" target="_blank" rel="noopener">Открыть Yandex Cloud</a> · <a href="https://yandex.cloud/ru/docs/foundation-models/quickstart/yandexgpt" target="_blank" rel="noopener">Инструкция по YandexGPT</a></p><label for="yandexGptApiKey">API-ключ (хранится зашифрованным на этом телефоне)</label><input id="yandexGptApiKey" type="password" autocomplete="off" placeholder="Вставьте API-ключ Yandex Cloud" style="width:100%"><label for="yandexFolderId">ID каталога Yandex Cloud</label><input id="yandexFolderId" type="text" autocomplete="off" placeholder="Например, b1g…" style="width:100%"><div class="actions"><button type="button" class="primary" id="saveYandexGPTKey">Сохранить настройки</button><button type="button" id="deleteYandexGPTKey">Отключить YandexGPT</button></div><p id="yandexGptStatus" class="model-status" role="status" aria-live="polite">YandexGPT не настроен. Будет использована локальная модель, если она установлена.</p><b>Какие разделы передавать</b><div class="ai-section-options"><label><input type="checkbox" data-ai-section="site" checked>Общие сведения и севооборот</label><label><input type="checkbox" data-ai-section="beds" checked>Грядки</label><label><input type="checkbox" data-ai-section="plants" checked>Растения</label><label><input type="checkbox" data-ai-section="harvest" checked>Урожай</label><label><input type="checkbox" data-ai-section="seasonEntries" checked>Сезоны</label><label><input type="checkbox" data-ai-section="work" checked>Работы</label><label><input type="checkbox" data-ai-section="problems" checked>Проблемы</label><label><input type="checkbox" data-ai-section="potatoes" checked>Картофель</label><label><input type="checkbox" data-ai-section="buildings" checked>Постройки</label><label><input type="checkbox" data-ai-section="other" checked>Объекты</label><label><input type="checkbox" data-ai-section="zones" checked>Зоны</label><label><input type="checkbox" data-ai-section="costs" checked>Расходы</label><label><input type="checkbox" data-ai-section="economyUses" checked>Использование урожая</label><label><input type="checkbox" data-ai-section="prices" checked>Цены</label><label><input type="checkbox" data-ai-section="objectNotes" checked>Заметки по объектам</label><label><input type="checkbox" data-ai-section="appleTrees" checked>Яблони</label><label><input type="checkbox" data-ai-section="development" checked>Развитие</label></div><p id="dailyAnalysisStatus" class="model-status" role="status" aria-live="polite">Ежедневный анализ ещё не настроен.</p></div></div>';
  const chat=$('assistantChat');panel.insertBefore(card,chat||null);
  if(heading)heading.setAttribute('tabindex','-1');
  const input=$('assistantInput');if(input)input.placeholder='Например: составь севооборот по моим грядкам';
- const greeting=chat?.querySelector('.assistant-msg.bot p');if(greeting)greeting.textContent='Привет! 🌱 Настрой Gemini для быстрых ответов или скачай локальную модель для автономного режима. Помощник покажет, какие разделы использует; изменения сохранит только после подтверждения.';
+ const greeting=chat?.querySelector('.assistant-msg.bot p');if(greeting)greeting.textContent='Привет! 🌱 Настрой YandexGPT для быстрых ответов или скачай локальную модель для автономного режима. Помощник покажет, какие разделы использует; изменения сохранит только после подтверждения.';
  $('downloadLocalModel').onclick=()=>{const bridge=window.DoronkinoLocalAI;if(!bridge){refreshLocalModelStatus();return}bridge.downloadModel();refreshLocalModelStatus()};
  $('deleteLocalModel').onclick=()=>{if(window.DoronkinoLocalAI&&confirm('Удалить скачанную модель (около 1 ГБ) с телефона?'))window.DoronkinoLocalAI.deleteModel()};
- $('saveGeminiKey').onclick=saveGeminiKey;
- $('deleteGeminiKey').onclick=()=>{if(window.DoronkinoLocalAI&&confirm('Отключить Gemini и удалить сохранённый ключ с телефона?')){window.DoronkinoLocalAI.deleteGeminiApiKey();refreshGeminiStatus();updateDailyAnalysisContext()}};
+ $('saveYandexGPTKey').onclick=saveYandexGPTKey;
+ $('deleteYandexGPTKey').onclick=()=>{if(window.DoronkinoLocalAI&&confirm('Отключить YandexGPT и удалить сохранённый ключ с телефона?')){window.DoronkinoLocalAI.deleteYandexCredentials();refreshYandexGPTStatus();updateDailyAnalysisContext()}};
  document.querySelectorAll('[data-ai-section]').forEach(input=>{const key='doronkino_ai_section_'+input.dataset.aiSection;try{const saved=localStorage.getItem(key);if(saved!==null)input.checked=saved==='1'}catch(e){}input.addEventListener('change',()=>{try{localStorage.setItem(key,input.checked?'1':'0')}catch(e){}updateDailyAnalysisContext()})});
  const dashboardCard=document.createElement('div');dashboardCard.className='panel daily-analysis-card';dashboardCard.innerHTML='<strong>Ежедневный анализ участка</strong><p id="dailyAnalysisReport" class="muted">Отчёт будет появляться здесь после фонового анализа около полуночи.</p><button type="button" id="refreshDailyAnalysis">Обновить отчёт</button>';if(dashboard)dashboard.append(dashboardCard);
  $('refreshDailyAnalysis').onclick=refreshDailyReport;
- refreshGeminiStatus();refreshDailyReport();
+ refreshYandexGPTStatus();refreshDailyReport();
  refreshLocalModelStatus();setInterval(refreshLocalModelStatus,1000);
- setInterval(refreshGeminiStatus,15000);setInterval(refreshDailyReport,30000);
+ setInterval(refreshYandexGPTStatus,15000);setInterval(refreshDailyReport,30000);
 }
-function saveGeminiKey(){
- const bridge=window.DoronkinoLocalAI,key=$('geminiApiKey')?.value.trim();
- if(!bridge){$('geminiStatus').textContent='Gemini доступен только в Android-приложении.';return}
- if(!key){$('geminiStatus').textContent='Вставьте API-ключ Gemini.';return}
- try{const result=JSON.parse(bridge.saveGeminiApiKey(key));$('geminiApiKey').value='';$('geminiStatus').textContent=result.message||'Настройки Gemini обновлены.';if(result.ok)updateDailyAnalysisContext()}catch(error){$('geminiStatus').textContent='Не удалось сохранить ключ: '+error.message}
+function saveYandexGPTKey(){
+ const bridge=window.DoronkinoLocalAI,key=$('yandexGptApiKey')?.value.trim(),folderId=$('yandexFolderId')?.value.trim();
+ if(!bridge){$('yandexGptStatus').textContent='YandexGPT доступен только в Android-приложении.';return}
+ if(!key||!folderId){$('yandexGptStatus').textContent='Введите API-ключ и ID каталога Yandex Cloud.';return}
+ try{const result=JSON.parse(bridge.saveYandexCredentials(key,folderId));$('yandexGptApiKey').value='';$('yandexFolderId').value='';$('yandexGptStatus').textContent=result.message||'Настройки YandexGPT обновлены.';if(result.ok)updateDailyAnalysisContext()}catch(error){$('yandexGptStatus').textContent='Не удалось сохранить ключ: '+error.message}
 }
-function refreshGeminiStatus(){
- const status=$('geminiStatus'),bridge=window.DoronkinoLocalAI;if(!status)return;
- if(!bridge){status.textContent='Gemini API можно настроить только в Android-приложении.';return}
- try{status.textContent=bridge.hasGeminiApiKey()?'Gemini настроен. При ошибке доступна локальная модель, если она установлена.':'Gemini не настроен. Будет использована локальная модель, если она установлена.'}catch(error){status.textContent='Не удалось проверить Gemini: '+error.message}
+function refreshYandexGPTStatus(){
+ const status=$('yandexGptStatus'),bridge=window.DoronkinoLocalAI;if(!status)return;
+ if(!bridge){status.textContent='YandexGPT API можно настроить только в Android-приложении.';return}
+ try{status.textContent=bridge.hasYandexCredentials()?'YandexGPT настроен. При ошибке доступна локальная модель, если она установлена.':'YandexGPT не настроен. Будет использована локальная модель, если она установлена.'}catch(error){status.textContent='Не удалось проверить YandexGPT: '+error.message}
 }
 function refreshDailyReport(){
  const bridge=window.DoronkinoLocalAI,el=$('dailyAnalysisReport'),status=$('dailyAnalysisStatus');if(!bridge)return;
- try{const raw=bridge.getDailyReport();if(raw){const report=JSON.parse(raw);if(el)el.textContent=report.text||'Отчёт пуст.';if(status)status.textContent='Последний анализ: '+new Date(report.time).toLocaleString('ru-RU')}else if(el&&bridge.hasGeminiApiKey())el.textContent='Отчёта пока нет. Android запустит анализ около полуночи; время зависит от энергосбережения и сети.';if(status&&!bridge.hasGeminiApiKey())status.textContent='Сохраните Gemini API-ключ, чтобы включить ночной анализ.'}catch(error){if(status)status.textContent='Не удалось прочитать отчёт: '+error.message}
+ try{const raw=bridge.getDailyReport();if(raw){const report=JSON.parse(raw);if(el)el.textContent=report.text||'Отчёт пуст.';if(status)status.textContent='Последний анализ: '+new Date(report.time).toLocaleString('ru-RU')}else if(el&&bridge.hasYandexCredentials())el.textContent='Отчёта пока нет. Android запустит анализ около полуночи; время зависит от энергосбережения и сети.';if(status&&!bridge.hasYandexCredentials())status.textContent='Сохраните YandexGPT API-ключ, чтобы включить ночной анализ.'}catch(error){if(status)status.textContent='Не удалось прочитать отчёт: '+error.message}
 }
 function refreshLocalModelStatus(){
  const status=$('localModelStatus'),bar=$('localModelProgress'),download=$('downloadLocalModel'),remove=$('deleteLocalModel');
@@ -815,14 +815,14 @@ function askDownloadedLocalModel(question){
   try{bridge.generate(id,localModelPrompt(question))}catch(error){clearTimeout(timer);localModelReplies.delete(id);reject(error)}
  });
 }
-function askGeminiModel(question){
- const bridge=window.DoronkinoLocalAI;if(!bridge||!bridge.hasGeminiApiKey())return Promise.resolve(null);
+function askYandexGPTModel(question){
+ const bridge=window.DoronkinoLocalAI;if(!bridge||!bridge.hasYandexCredentials())return Promise.resolve(null);
  const instructions='Ты — практичный агрономический помощник. Отвечай кратко по-русски и используй только переданные факты. Не выдумывай погоду, болезни, анализы почвы и дозировки. Если пользователь явно просит изменить данные, после ответа добавь отдельный JSON в блоке ```json для одного действия: set_harvest_kg с crop и kg; set_bed_area с crop и area; set_rotation_notes с text; add_work с name, date, details; add_problem с object, observation, category. Никогда не изменяй данные молча: приложение запросит подтверждение. Если изменения не просили, JSON не выводи.\n\n';
  return new Promise((resolve,reject)=>{
-  const id='gemini-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-  const timer=setTimeout(()=>{localModelReplies.delete(id);reject(new Error('Gemini отвечает слишком долго.'))},110000);
+  const id='yandexGpt-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const timer=setTimeout(()=>{localModelReplies.delete(id);reject(new Error('YandexGPT отвечает слишком долго.'))},110000);
   localModelReplies.set(id,{resolve,reject,timer});
-  try{bridge.generateGemini(id,instructions+localModelPrompt(question))}catch(error){clearTimeout(timer);localModelReplies.delete(id);reject(error)}
+  try{bridge.generateYandexGPT(id,instructions+localModelPrompt(question))}catch(error){clearTimeout(timer);localModelReplies.delete(id);reject(error)}
  });
 }
 function assistantShowApproval(change){
@@ -849,9 +849,9 @@ async function handleLocalAssistantSubmit(event){
   const sections=Object.keys(sectionTitles).filter(key=>document.querySelector('[data-ai-section="'+key+'"]')?.checked).map(key=>sectionTitles[key]);
   assistantAdd('activity','Действие помощника','Проверяю выбранные разделы: '+(sections.length?sections.join(', '):'общие сведения')+'.');
   let answer=null,cloudError=null;
-  if(window.DoronkinoLocalAI?.hasGeminiApiKey()){
-   assistantAdd('activity','Облачный запрос','Передаю выбранные записи в Gemini по HTTPS. Провайдер получает содержание запроса для подготовки ответа.');
-   try{answer=await askGeminiModel(question)}catch(error){cloudError=error;assistantAdd('activity','Резервный режим','Gemini недоступен: '+error.message+' Проверяю локальную модель.')}
+  if(window.DoronkinoLocalAI?.hasYandexCredentials()){
+   assistantAdd('activity','Облачный запрос','Передаю выбранные записи в YandexGPT по HTTPS. Провайдер получает содержание запроса для подготовки ответа.');
+   try{answer=await askYandexGPTModel(question)}catch(error){cloudError=error;assistantAdd('activity','Резервный режим','YandexGPT недоступен: '+error.message+' Проверяю локальную модель.')}
   }
   if(!answer&&window.DoronkinoLocalAI){
    const state=JSON.parse(window.DoronkinoLocalAI.getStatus());
@@ -864,7 +864,7 @@ async function handleLocalAssistantSubmit(event){
     assistantShowApproval(parsed.change);
    }
   }else if(cloudError)throw cloudError;
-  else assistantAdd('bot','Локальный справочник',assistantAnswer(question)+'\n\nНастройте Gemini или скачайте локальную модель для свободных ответов.');
+  else assistantAdd('bot','Локальный справочник',assistantAnswer(question)+'\n\nНастройте YandexGPT или скачайте локальную модель для свободных ответов.');
  }catch(error){assistantAdd('bot','Помощник',assistantAnswer(question)+'\n\n'+error.message)}
  finally{if(submit){submit.disabled=false;submit.textContent='Отправить'}}
 }

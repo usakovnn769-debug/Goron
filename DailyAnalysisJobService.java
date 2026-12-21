@@ -23,13 +23,13 @@ public final class DailyAnalysisJobService extends JobService {
         new Thread(() -> {
             try {
                 String prompt = CloudAIStorage.get(this, "daily_prompt");
-                String apiKey = CloudAIStorage.get(this, "api_key");
-                if (prompt == null || prompt.trim().isEmpty() || apiKey == null || apiKey.isEmpty()) {
+                String credentials = CloudAIStorage.get(this, "yandex_credentials");
+                if (prompt == null || prompt.trim().isEmpty() || credentials == null || credentials.isEmpty()) {
                     postNotification("Ежедневный анализ не настроен",
-                            "Откройте приложение и настройте Gemini API для ежедневного отчёта.");
+                            "Откройте приложение и настройте YandexGPT для ежедневного отчёта.");
                     return;
                 }
-                String report = GeminiClient.generate(this, prompt);
+                String report = YandexGPTClient.generate(this, prompt);
                 JSONObject saved = new JSONObject()
                         .put("text", report)
                         .put("time", System.currentTimeMillis());
@@ -38,7 +38,7 @@ public final class DailyAnalysisJobService extends JobService {
                         "Откройте приложение, чтобы прочитать отчёт. Подробности сохранены на телефоне.");
             } catch (Exception error) {
                 postNotification("Ежедневный анализ не выполнен",
-                        error.getMessage() == null ? "Проверьте интернет и настройки Gemini." : error.getMessage());
+                        error.getMessage() == null ? "Проверьте интернет и настройки YandexGPT." : error.getMessage());
             } finally {
                 jobFinished(parameters, false);
                 DailyAnalysisScheduler.scheduleNext(this);

@@ -40,7 +40,7 @@ jobs:
           mv MainActivity.java app/src/main/java/ru/doronkino/garden/MainActivity.java
           cp LocalModelBridge.java app/src/main/java/ru/doronkino/garden/LocalModelBridge.java
           cp CloudAIStorage.java app/src/main/java/ru/doronkino/garden/CloudAIStorage.java
-          cp GeminiClient.java app/src/main/java/ru/doronkino/garden/GeminiClient.java
+          cp YandexGPTClient.java app/src/main/java/ru/doronkino/garden/YandexGPTClient.java
           cp DailyAnalysisScheduler.java app/src/main/java/ru/doronkino/garden/DailyAnalysisScheduler.java
           cp DailyAnalysisJobService.java app/src/main/java/ru/doronkino/garden/DailyAnalysisJobService.java
           cp local_llm.cpp app/src/main/cpp/local_llm.cpp
