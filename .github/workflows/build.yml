@@ -22,6 +22,8 @@ jobs:
           mv AndroidManifest.xml app/src/main/AndroidManifest.xml
           mv MainActivity.java app/src/main/java/ru/doronkino/garden/MainActivity.java
           cp index.html app/src/main/assets/index.html
+          cp manifest.webmanifest app/src/main/assets/manifest.webmanifest
+          cp sw.js app/src/main/assets/sw.js
 
       - uses: gradle/actions/setup-gradle@v4
         with:

@@ -1,0 +1,10 @@
+{
+  "name": "Доронкино — цифровой двойник участка",
+  "short_name": "Доронкино",
+  "description": "Учёт участка, урожая, растений, работ и ИИ-помощник",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eef3e8",
+  "theme_color": "#14382a",
+  "lang": "ru-RU"
+}
