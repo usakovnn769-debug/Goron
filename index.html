@@ -45,6 +45,11 @@ nav{gap:8px}
 .sync-card strong{color:#14382a}
 .sync-card .sync-status{margin:8px 0 0;color:#5f7066}
 .sync-card button{margin-top:10px}
+.local-model-card{margin:12px 0;background:linear-gradient(135deg,#fff,#edf4e8);border:1px solid #dbe6d5;border-radius:18px;padding:14px}
+.local-model-card strong{color:#14382a}
+.local-model-card .model-status{margin:8px 0;color:#5f7066}
+.model-progress{height:9px;border-radius:8px;background:#dce7d7;overflow:hidden;margin:10px 0}
+.model-progress i{display:block;width:0;height:100%;background:#1f6b45;transition:width .25s}
 @media(max-width:760px){nav{display:none}.wrap{padding-top:12px!important}.summary{gap:8px}.metric{border-radius:16px}.panel h2{font-size:22px}table{min-width:620px}}
 </style></head><body>
 <header><h1>Доронкино</h1><p>Мой огород, Вологодская область</p><div class="subline">ВЕРСИЯ 7.0 · ЦЕНТР УПРАВЛЕНИЯ, РЕЗЕРВНЫЕ КОПИИ · СЕЗОНЫ, РЕЙТИНГ КУЛЬТУР, ЭКОНОМИКА И ФОТОАРХИВ · ЛОКАЛЬНОЕ ХРАНЕНИЕ · СТАТУС АВТОСОХРАНЕНИЯ НИЖЕ</div><div id="globalSaveStatus" class="global-save-status" role="status" aria-live="polite"></div></header>
@@ -687,8 +692,100 @@ async function assistantSendToAI(q,endpoint){
 }
 function connectOpenRouter(){const k=($('openrouterApiKey')?.value||'').trim();if(!k){$('openrouterStatus').textContent='Вставь API-ключ.';return}try{sessionStorage.setItem('doronkino_openrouter_key',k);$('openrouterApiKey').value='';$('openrouterStatus').textContent='Ключ сохранён в текущей сессии. Отправь короткий вопрос, чтобы проверить подключение.';}catch(e){$('openrouterStatus').textContent='Браузер не разрешил сохранить ключ в сессии. Проверь настройки браузера.'}}
 function disconnectOpenRouter(){try{sessionStorage.removeItem('doronkino_openrouter_key')}catch(e){}if($('openrouterApiKey'))$('openrouterApiKey').value='';if($('openrouterStatus'))$('openrouterStatus').textContent='OpenRouter отключён. Без ключа работает локальный справочник с ограниченными правилами; это не полноценная нейросеть и может не понять свободный вопрос.'}
+const localModelReplies=new Map();
+function setupLocalModelUI(){
+ const section=$('assistant'),panel=section?.querySelector('.panel');if(!panel)return;
+ const cloudCard=panel.querySelector('#openrouterStatus')?.closest('.panel');if(cloudCard)cloudCard.remove();
+ const heading=panel.querySelector('h2');if(heading)heading.textContent='Локальный ИИ-помощник участка';
+ const intro=panel.querySelector(':scope > p');if(intro)intro.textContent='Скачиваемая языковая модель работает прямо на телефоне. После первоначальной загрузки ответы доступны без интернета; вопросы и данные участка не отправляются в облако.';
+ const card=document.createElement('div');card.className='local-model-card';card.innerHTML='<strong>Модель Qwen2.5 1.5B · около 1 ГБ</strong><p class="muted">Для первой загрузки нужен интернет и не менее 1,2 ГБ свободного места. После установки интернет не нужен. Загрузка может занять время. <a href="https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF" target="_blank" rel="noopener">Модель и лицензия</a>.</p><div class="model-progress" aria-hidden="true"><i id="localModelProgress"></i></div><p id="localModelStatus" class="model-status" role="status" aria-live="polite">Проверяю доступность локальной модели…</p><div class="actions"><button type="button" class="primary" id="downloadLocalModel">Скачать модель на телефон</button><button type="button" id="deleteLocalModel">Удалить модель</button></div>';
+ const chat=$('assistantChat');panel.insertBefore(card,chat||null);
+ if(heading)heading.setAttribute('tabindex','-1');
+ const input=$('assistantInput');if(input)input.placeholder='Например: составь севооборот по моим грядкам';
+ const greeting=chat?.querySelector('.assistant-msg.bot p');if(greeting)greeting.textContent='Привет! 🌱 Скачай локальную модель, чтобы задавать вопросы об участке офлайн. Изменения в базе помощник предложит отдельно и сохранит только после твоего подтверждения.';
+ $('downloadLocalModel').onclick=()=>{const bridge=window.DoronkinoLocalAI;if(!bridge){refreshLocalModelStatus();return}bridge.downloadModel();refreshLocalModelStatus()};
+ $('deleteLocalModel').onclick=()=>{if(window.DoronkinoLocalAI&&confirm('Удалить скачанную модель (около 1 ГБ) с телефона?'))window.DoronkinoLocalAI.deleteModel()};
+ refreshLocalModelStatus();setInterval(refreshLocalModelStatus,1000);
+}
+function refreshLocalModelStatus(){
+ const status=$('localModelStatus'),bar=$('localModelProgress'),download=$('downloadLocalModel'),remove=$('deleteLocalModel');
+ if(!status)return;
+ const bridge=window.DoronkinoLocalAI;
+ if(!bridge){status.textContent='Скачиваемая модель доступна в Android-приложении. В браузере работает только локальный справочник.';if(download)download.disabled=true;if(remove)remove.disabled=true;return}
+ try{
+  const state=JSON.parse(bridge.getStatus()),progress=Number(state.progress)||0;
+  status.textContent=state.message||'Состояние модели обновляется.';
+  if(bar)bar.style.width=progress+'%';
+  if(download){download.disabled=!!state.busy||!!state.ready;download.textContent=state.ready?'Модель установлена':state.phase==='downloading'?`Загрузка модели · ${progress}%`:'Скачать модель на телефон';}
+  if(remove)remove.disabled=!!state.busy||!state.downloaded;
+ }catch(error){status.textContent='Не удалось проверить локальную модель: '+error.message}
+}
+function localModelPrompt(question){
+ const context=gardenContextForAI(),fields={
+  beds:['crop','count','lengths','total','area','notes'],
+  plants:['name','count','place','type','harvest','notes'],
+  harvest:['crop','group','kg','amount','area','certainty','notes'],
+  seasonEntries:['year','crop','kg','area','amount','certainty','notes','mode'],
+  work:['date','status','name','details'],
+  problems:['date','status','object','category','observation','action'],
+  potatoes:['name','size','area','notes']
+ },limits={beds:20,plants:10,harvest:16,seasonEntries:16,work:4,problems:4,potatoes:4},sections={};
+ for(const [key,allowed] of Object.entries(fields)){
+  sections[key]=(context.sections[key]||[]).slice(-limits[key]).map(row=>{
+   const out={};for(const field of allowed){const value=row[field];if(value!==undefined&&value!==null&&value!=='')out[field]=typeof value==='string'?value.slice(0,110):value}return out
+  });
+ }
+ const facts={location:context.location,site:context.site,rotationNotes:context.rotationNotes,sections};
+ let data=JSON.stringify(facts);
+ for(const key of ['work','problems','plants','harvest','seasonEntries']){
+  while(data.length>7200&&sections[key].length>4){sections[key].shift();data=JSON.stringify(facts)}
+ }
+ return 'ДАННЫЕ УЧАСТКА (JSON):\n'+data+'\n\nВОПРОС ВЛАДЕЛЬЦА:\n'+question;
+}
+window.onLocalModelReply=(id,answer,error)=>{
+ const pending=localModelReplies.get(id);if(!pending)return;
+ clearTimeout(pending.timer);localModelReplies.delete(id);
+ if(error)pending.reject(new Error(error));else pending.resolve(answer);
+};
+function askDownloadedLocalModel(question){
+ const bridge=window.DoronkinoLocalAI;
+ if(!bridge)return Promise.resolve(null);
+ const state=JSON.parse(bridge.getStatus());
+ if(!state.ready)throw new Error('Сначала скачайте локальную модель в карточке выше. Для загрузки нужен интернет; после этого ИИ будет работать офлайн.');
+ return new Promise((resolve,reject)=>{
+  const id='local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const timer=setTimeout(()=>{localModelReplies.delete(id);reject(new Error('Локальная модель отвечает слишком долго. Закройте другие приложения и попробуйте ещё раз.'))},180000);
+  localModelReplies.set(id,{resolve,reject,timer});
+  try{bridge.generate(id,localModelPrompt(question))}catch(error){clearTimeout(timer);localModelReplies.delete(id);reject(error)}
+ });
+}
+async function handleLocalAssistantSubmit(event){
+ event.preventDefault();event.stopImmediatePropagation();
+ const input=$('assistantInput'),question=input.value.trim();if(!question)return;
+ assistantAdd('user','Ты',question);input.value='';$('assistantPending').innerHTML='';
+ const directChange=assistantPrepareChange(question);
+ if(directChange){
+  assistantPendingChange=directChange;
+  $('assistantPending').innerHTML=`<div class="assistant-pending"><b>Подтверди изменение</b><p>Поле: ${esc(directChange.label)}<br>Сейчас: <b>${esc(directChange.old??'не указано')}</b><br>Новое значение: <b>${esc(directChange.value)} кг</b></p><p class="muted">Данные изменятся только после твоего подтверждения.</p><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить и сохранить</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div>`;
+  return;
+ }
+ const submit=$('assistantForm')?.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='Модель отвечает…'}
+ try{
+  const answer=await askDownloadedLocalModel(question);
+  if(answer){
+   const parsed=parseAssistantAction(answer);assistantAdd('bot','Локальный ИИ',parsed.text||'Ответ готов.');
+   if(parsed.change){
+    assistantPendingChange=parsed.change;const c=parsed.change;
+    const detail=c.type==='set_rotation_notes'?`Предлагаемый текст: ${esc(c.value)}`:c.type==='add_work'?`Добавить работу: ${esc(c.value.name)} · ${esc(c.value.date)}`:c.type==='add_problem'?`Добавить наблюдение: ${esc(c.value.observation)}`:`Сейчас: <b>${esc(c.old??'не указано')}</b><br>Новое значение: <b>${esc(c.value)}${c.type==='set_harvest_kg'?' кг':c.type==='set_bed_area'?' м²':''}</b>`;
+    $('assistantPending').innerHTML=`<div class="assistant-pending"><b>ИИ предлагает изменение базы</b><p>${detail}</p><p class="muted">${esc(c.note||'Не внесено. Изменится только после подтверждения.')}</p><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить и сохранить</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div>`;
+   }
+  }else assistantAdd('bot','Локальный справочник',assistantAnswer(question)+'\n\nЧтобы получить свободные ответы офлайн, скачайте модель в карточке выше.');
+ }catch(error){assistantAdd('bot','Локальный помощник',assistantAnswer(question)+'\n\n'+error.message)}
+ finally{if(submit){submit.disabled=false;submit.textContent='Отправить'}}
+}
+document.addEventListener('submit',event=>{if(event.target?.id==='assistantForm')handleLocalAssistantSubmit(event)},true);
 function gardenContextForAI(){const omitPhoto=r=>{if(!r||typeof r!=='object')return r;const out={};for(const [k,v] of Object.entries(r)){if(/^(photo|image|dataurl|base64|thumbnail)$/i.test(k)||typeof v==='string'&&v.length>12000)continue;out[k]=v}return out};const arrays=['beds','plants','potatoes','buildings','other','zones','conifers','decor','preserve','harvest','work','problems','development','seasonEntries','costs','economyUses','prices','objectNotes','appleTrees'];const data={location:'Деревня Доронкино, Вологодская область, Россия',site:{soil:'не указано; тип и состав почвы не подтверждены — не предполагай их',slope:'в сторону канавы и пруда',greenhouse:'6 × 3 м без отопления',meta:db.meta||{}},rotationNotes:db.rotationNotes||'',sections:{}};for(const key of arrays){if(Array.isArray(db[key]))data.sections[key]=db[key].map(omitPhoto)}data.potatoNote='Данные о картофеле должны браться из текущей базы и не перезаписываться автоматически. Историческая запись владельца: в 2026 собрано 38 вёдер по 12 л (30 на еду, 8 на посадку), 456 л объёма; масса по коэффициенту 0,65 кг/л — только оценка, не взвешивание. Четыре картофельных участка около 195 м²; план на 2027 год увеличить до около 233 м², если это по-прежнему актуально.';return data}
-async function askOpenRouter(q){let key='';try{key=sessionStorage.getItem('doronkino_openrouter_key')||''}catch(e){}if(!key)return null;
+async function askOpenRouterLegacy(q){let key='';try{key=sessionStorage.getItem('doronkino_openrouter_key')||''}catch(e){}if(!key)return null;
  const submit=$('assistantForm')?.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='ИИ думает…'}if($('openrouterStatus'))$('openrouterStatus').textContent='Отправляю вопрос языковой модели…';
  try{const system='Ты — практичный агрономический помощник участка в Доронкино. Отвечай по-русски кратко и конкретно. Используй только факты из контекста и не придумывай почву, погоду, болезни или дозировки. Отделяй известное от предположения. Если пользователь явно просит изменить данные, дай ответ и после него JSON-блок вида ```json{"action":"set_harvest_kg","crop":"Кабачки","kg":60,"note":"Причина"} ``` для set_harvest_kg, set_bed_area, set_rotation_notes, add_work или add_problem. Если изменение не просили — JSON не выводи. Для планов не применяй действия автоматически. Контекст участка (JSON): '+JSON.stringify(gardenContextForAI());
  const resp=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:'openrouter/free',messages:[{role:'system',content:system},{role:'user',content:q}],temperature:0.3,max_tokens:1100})});
@@ -701,7 +798,7 @@ async function askOpenRouter(q){let key='';try{key=sessionStorage.getItem('doron
 const assistantForm=$('assistantForm');assistantForm?.addEventListener('submit',async e=>{e.preventDefault();const input=$('assistantInput'),q=input.value.trim();if(!q)return;assistantAdd('user','Ты',q);input.value='';$('assistantPending').innerHTML='';const change=assistantPrepareChange(q);if(change){assistantPendingChange=change;$('assistantPending').innerHTML=`<div class="assistant-pending"><b>Подтверди изменение</b><p>Поле: ${esc(change.label)}<br>Сейчас: <b>${esc(change.old??'не указанного значения')} кг</b><br>Новое значение: <b>${esc(change.value)} кг</b></p><p class="muted">Данные изменятся только после твоего подтверждения.</p><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить и сохранить</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div>`;return;}try{const ai=await askOpenRouter(q);if(ai){const parsed=parseAssistantAction(ai);assistantAdd('bot','ИИ-помощник',parsed.text||'Ответ готов.');if(parsed.change){assistantPendingChange=parsed.change;const c=parsed.change;let detail=c.type==='set_rotation_notes'?`Предлагаемый текст: ${esc(c.value)}`:c.type==='add_work'?`Добавить работу: ${esc(c.value.name)} на ${esc(c.value.date)}`:c.type==='add_problem'?`Добавить наблюдение: ${esc(c.value.observation)}`:`Сейчас: <b>${esc(c.old??'не указано')}</b><br>Предлагаемое значение: <b>${esc(c.value)}${c.type==='set_harvest_kg'?' кг':c.type==='set_bed_area'?' м²':''}</b>`;$('assistantPending').innerHTML=`<div class="assistant-pending"><b>ИИ предлагает изменить базу участка</b><p>${detail}</p><p class="muted">${esc(c.note||'Изменение не внесено до подтверждения.')}</p><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить и сохранить</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div>`}return}}catch(err){assistantAdd('bot','Ошибка ИИ',err.message+' Можно отключить ИИ и использовать локальный справочник.');return}assistantAdd('bot','Локальный справочник',assistantAnswer(q)+'\n\nЛокальный режим ограничен заранее написанными правилами и не является полноценной нейросетью. Для свободных ответов нужна подключённая языковая модель.');});
 
 
-load();render();renderDashboard();restoreAssistantChat();
+setupLocalModelUI();load();render();renderDashboard();restoreAssistantChat();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><div id="appleModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="appleModalTitle" onclick="if(event.target===this)closeAppleModal()"><div class="modal-dialog"><div class="modal-head"><h2 id="appleModalTitle">Паспорта яблонь</h2><button class="modal-close" type="button" aria-label="Закрыть окно" onclick="closeAppleModal()">×</button></div><div id="appleModalContent" class="modal-body"></div></div></div><div id="plantModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="plantModalTitle" onclick="if(event.target===this)closePlantModal()"><div class="modal-dialog"><div class="modal-head"><h2 id="plantModalTitle">Паспорт растения</h2><button class="modal-close" type="button" aria-label="Закрыть окно" onclick="closePlantModal()">×</button></div><div id="plantModalContent" class="modal-body"></div></div></div>
 <script>(()=>{
@@ -774,8 +871,8 @@ let c={base:{}};try{c=Object.assign(c,JSON.parse(localStorage.getItem(C))||{})}c
 const put=()=>localStorage.setItem(C,JSON.stringify(c)),J=k=>JSON.parse(localStorage.getItem(k)||'null');
 const local=()=>({garden:localStorage.getItem(G),extra:localStorage.getItem(E),family:J(F)?JSON.stringify(J(F).p):null});
 function apply(k,v){localStorage.setItem('before_sync_'+k,local()[k]||'');if(k==='family'){const f=J(F)||{c:0};f.p=JSON.parse(v);f.c=Math.max(0,f.p.findIndex(x=>x.u===c.u));localStorage.setItem(F,JSON.stringify(f))}else localStorage.setItem(k==='garden'?G:E,v)}
-const bar=document.createElement('p');bar.className='actions';$('x-ai').firstElementChild.prepend(bar);
 const syncCard=document.createElement('div');syncCard.className='panel sync-card';syncCard.innerHTML='<strong>Синхронизация между устройствами</strong><p class="sync-status" id="syncStatus">Статус синхронизации проверяется.</p><div class="actions"><button type="button" class="primary" id="syncOpenSettings">Настроить</button><button type="button" id="syncNowButton">Синхронизировать сейчас</button></div>';const dashboard=$('dashboard');if(dashboard)dashboard.append(syncCard);
+const bar=document.createElement('p');bar.className='actions';syncCard.append(bar);
 const say=t=>{bar.textContent=t+' ';const status=$('syncStatus');if(status)status.textContent=t;const b=document.createElement('button');b.textContent=c.t?'Выйти':'Войти';b.onclick=()=>{if(c.t){delete c.t;delete c.u;c.base={};put()}$('gate').style.display='block'};bar.append(b)};
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('код '+r.status);return r.json()}
 let busy=false;

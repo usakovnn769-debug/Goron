@@ -14,6 +14,16 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android native build tools
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Fetch pinned llama.cpp inference engine
+        run: |
+          git clone --filter=blob:none https://github.com/ggml-org/llama.cpp.git app/src/main/cpp/llama.cpp
+          git -C app/src/main/cpp/llama.cpp checkout 5e6424ef90123734b8e31f952c86c5ff0b709900
+
       - name: Arrange Android project
         run: |
           mkdir -p app/src/main/java/ru/doronkino/garden
@@ -21,6 +31,8 @@ jobs:
           mv app_build.gradle app/build.gradle
           mv AndroidManifest.xml app/src/main/AndroidManifest.xml
           mv MainActivity.java app/src/main/java/ru/doronkino/garden/MainActivity.java
+          cp LocalModelBridge.java app/src/main/java/ru/doronkino/garden/LocalModelBridge.java
+          cp local_llm.cpp app/src/main/cpp/local_llm.cpp
           cp index.html app/src/main/assets/index.html
           cp manifest.webmanifest app/src/main/assets/manifest.webmanifest
           cp sw.js app/src/main/assets/sw.js

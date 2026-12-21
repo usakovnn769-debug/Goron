@@ -8,7 +8,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
-    WebView web;
+    private WebView web;
+    private LocalModelBridge localModelBridge;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,8 +30,23 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
+        localModelBridge = new LocalModelBridge(this, web);
+        web.addJavascriptInterface(localModelBridge, "DoronkinoLocalAI");
 
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (localModelBridge != null) {
+            localModelBridge.close();
+        }
+        if (web != null) {
+            web.removeJavascriptInterface("DoronkinoLocalAI");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
     }
 
     @Override
