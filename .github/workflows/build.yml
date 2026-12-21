@@ -47,6 +47,11 @@ jobs:
           cp index.html app/src/main/assets/index.html
           cp manifest.webmanifest app/src/main/assets/manifest.webmanifest
           cp sw.js app/src/main/assets/sw.js
+          cp "Russian_Trusted_Root_CA (1).cer" app/src/main/assets/russian_ca.cer
+          sed -i 's/\bYandexGPT\b/GigaChat/g; s/Yandex Cloud/Сбера/g' \
+            app/src/main/assets/index.html \
+            app/src/main/java/ru/doronkino/garden/LocalModelBridge.java \
+            app/src/main/java/ru/doronkino/garden/DailyAnalysisJobService.java
 
       - uses: gradle/actions/setup-gradle@v4
         with:
