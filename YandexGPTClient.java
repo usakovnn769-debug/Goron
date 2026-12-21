@@ -1,113 +1,111 @@
 package ru.doronkino.garden;
 
 import android.content.Context;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
+import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
+import java.util.Collections;
+import java.util.UUID;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 
+/** Запросы к GigaChat. Имя класса оставлено прежним, чтобы не менять остальной код. */
 final class YandexGPTClient {
-    private static final String ENDPOINT =
-            "https://llm.api.cloud.yandex.net/foundationModels/v1/completion";
+    private static final String AUTH = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
+    private static final String CHAT = "https://api.giga.chat/v1/chat/completions";
+    private static final String MODEL = "GigaChat-2-Pro";
+    private static String token, tokenKey;
+    private static long expiresAt;
 
     private YandexGPTClient() {}
 
-    static String generate(Context context, String prompt) throws Exception {
-        String savedCredentials = CloudAIStorage.get(context, "yandex_credentials");
-        if (savedCredentials == null || savedCredentials.trim().isEmpty()) {
-            throw new IllegalStateException("Сначала настройте YandexGPT.");
-        }
-        JSONObject credentials = new JSONObject(savedCredentials);
-        String apiKey = credentials.optString("api_key", "");
-        String folderId = credentials.optString("folder_id", "");
-        if (apiKey.isEmpty() || folderId.isEmpty()) {
-            throw new IllegalStateException("Проверьте API-ключ и ID каталога Yandex Cloud.");
+    // synchronized: бесплатный тариф разрешает только один запрос одновременно
+    static synchronized String generate(Context context, String prompt) throws Exception {
+        String saved = CloudAIStorage.get(context, "yandex_credentials");
+        String key = saved == null ? "" : new JSONObject(saved).optString("api_key", "");
+        if (key.isEmpty()) throw new IllegalStateException("Сначала введите ключ GigaChat.");
+
+        if (token == null || !key.equals(tokenKey) || System.currentTimeMillis() > expiresAt - 60_000) {
+            JSONObject auth = post(context, AUTH, "Basic " + key,
+                    "application/x-www-form-urlencoded", "scope=GIGACHAT_API_PERS");
+            token = auth.getString("access_token");
+            expiresAt = auth.getLong("expires_at");
+            tokenKey = key;
         }
 
         JSONObject body = new JSONObject()
-                .put("modelUri", "gpt://" + folderId + "/yandexgpt/latest")
-                .put("completionOptions", new JSONObject()
-                        .put("stream", false)
-                        .put("temperature", 0.35)
-                        .put("maxTokens", "700"))
+                .put("model", MODEL)
+                .put("temperature", 0.35)
+                .put("max_tokens", 700)
                 .put("messages", new JSONArray()
-                        .put(new JSONObject().put("role", "user").put("text", prompt)));
+                        .put(new JSONObject().put("role", "user").put("content", prompt)));
+        String answer = post(context, CHAT, "Bearer " + token, "application/json", body.toString())
+                .getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").optString("content", "").trim();
+        if (answer.isEmpty()) throw new IllegalStateException("GigaChat вернул пустой ответ.");
+        return answer;
+    }
 
-        HttpURLConnection connection = (HttpURLConnection) new URL(ENDPOINT).openConnection();
-        connection.setRequestMethod("POST");
-        connection.setConnectTimeout(20_000);
-        connection.setReadTimeout(90_000);
-        connection.setDoOutput(true);
-        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-        connection.setRequestProperty("Authorization", "Api-Key " + apiKey);
-        connection.setRequestProperty("x-folder-id", folderId);
+    private static JSONObject post(Context context, String url, String authorization,
+                                   String type, String body) throws Exception {
+        HttpsURLConnection c = (HttpsURLConnection) new URL(url).openConnection();
+        c.setSSLSocketFactory(ssl(context).getSocketFactory());
+        c.setRequestMethod("POST");
+        c.setConnectTimeout(20_000);
+        c.setReadTimeout(90_000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", type);
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("Authorization", authorization);
+        c.setRequestProperty("RqUID", UUID.randomUUID().toString());
         try {
-            byte[] request = body.toString().getBytes(StandardCharsets.UTF_8);
-            try (OutputStream output = connection.getOutputStream()) {
-                output.write(request);
+            try (OutputStream out = c.getOutputStream()) {
+                out.write(body.getBytes(StandardCharsets.UTF_8));
             }
-            int status = connection.getResponseCode();
-            InputStream responseStream = status >= 200 && status < 300
-                    ? connection.getInputStream() : connection.getErrorStream();
-            String response = readAll(responseStream);
-            if (status < 200 || status >= 300) {
-                throw new IllegalStateException(apiError(status, response));
+            int status = c.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) {
+                if (status == 401) token = null;
+                throw new IllegalStateException(status == 401 || status == 403
+                        ? "GigaChat не принял ключ (код " + status + ")."
+                        : status == 429 ? "GigaChat занят или лимит исчерпан. Повторите позже."
+                        : "Ошибка GigaChat, код " + status + ".");
             }
-
-            JSONObject result = new JSONObject(response).optJSONObject("result");
-            JSONArray alternatives = result == null ? null : result.optJSONArray("alternatives");
-            JSONObject first = alternatives == null || alternatives.length() == 0
-                    ? null : alternatives.optJSONObject(0);
-            JSONObject message = first == null ? null : first.optJSONObject("message");
-            String answer = message == null ? "" : message.optString("text", "").trim();
-            if (answer.isEmpty()) {
-                throw new IllegalStateException("YandexGPT вернула пустой ответ. Попробуйте изменить вопрос.");
+            StringBuilder text = new StringBuilder();
+            try (BufferedReader in = new BufferedReader(
+                    new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = in.readLine()) != null) text.append(line);
             }
-            return answer;
+            return new JSONObject(text.toString());
         } finally {
-            connection.disconnect();
+            c.disconnect();
         }
     }
 
-    private static String apiError(int status, String response) {
-        String detail = "HTTP " + status;
-        try {
-            JSONObject error = new JSONObject(response);
-            detail = error.optString("message", error.optString("error", detail));
-        } catch (Exception ignored) {
-            // The provider may return a non-JSON error body.
+    /** Системные сертификаты плюс корневой сертификат Минцифры, только для этих запросов. */
+    private static SSLContext ssl(Context context) throws Exception {
+        KeyStore store = KeyStore.getInstance(KeyStore.getDefaultType());
+        store.load(null, null);
+        KeyStore system = KeyStore.getInstance("AndroidCAStore");
+        system.load(null, null);
+        for (String alias : Collections.list(system.aliases())) {
+            store.setCertificateEntry(alias, system.getCertificate(alias));
         }
-        if (status == 401 || status == 403) {
-            return "Yandex Cloud не принял ключ или у него нет доступа к каталогу. Проверьте ключ и роли.";
+        try (InputStream in = context.getAssets().open("russian_ca.cer")) {
+            store.setCertificateEntry("russian_ca",
+                    CertificateFactory.getInstance("X.509").generateCertificate(in));
         }
-        if (status == 402) {
-            return "Yandex Cloud не разрешил запрос: проверьте платёжный аккаунт и доступный баланс.";
-        }
-        if (status == 429) {
-            return "Лимит запросов YandexGPT исчерпан. Проверьте квоты Yandex Cloud и попробуйте позже.";
-        }
-        return "Ошибка YandexGPT (HTTP " + status + "): " + detail;
-    }
-
-    private static String readAll(InputStream input) throws Exception {
-        if (input == null) {
-            return "";
-        }
-        StringBuilder text = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(input, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                text.append(line);
-            }
-        }
-        return text.toString();
+        TrustManagerFactory trust =
+                TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        trust.init(store);
+        SSLContext result = SSLContext.getInstance("TLS");
+        result.init(null, trust.getTrustManagers(), null);
+        return result;
     }
 }
