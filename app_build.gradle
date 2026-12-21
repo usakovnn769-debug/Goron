@@ -1,6 +1,8 @@
 plugins {
     id 'com.android.application'
 }
+def signingKeyFile = System.getenv('DORONKINO_SIGNING_KEY_FILE')
+def signingPassword = System.getenv('DORONKINO_SIGNING_PASSWORD')
 android {
     namespace 'ru.doronkino.garden'
     compileSdk 34
@@ -9,14 +11,29 @@ android {
         applicationId 'ru.doronkino.garden'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.1'
+        versionCode 2
+        versionName '1.2'
         ndk {
             abiFilters 'arm64-v8a'
         }
         externalNativeBuild {
             cmake {
                 cppFlags '-std=c++17 -O3'
+            }
+        }
+    }
+    if (signingKeyFile && signingPassword) {
+        signingConfigs {
+            stable {
+                storeFile file(signingKeyFile)
+                storePassword signingPassword
+                keyAlias 'doronkino'
+                keyPassword signingPassword
+            }
+        }
+        buildTypes {
+            debug {
+                signingConfig signingConfigs.stable
             }
         }
     }

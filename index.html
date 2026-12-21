@@ -48,6 +48,16 @@ nav{gap:8px}
 .local-model-card{margin:12px 0;background:linear-gradient(135deg,#fff,#edf4e8);border:1px solid #dbe6d5;border-radius:18px;padding:14px}
 .local-model-card strong{color:#14382a}
 .local-model-card .model-status{margin:8px 0;color:#5f7066}
+.cloud-ai-settings,.daily-analysis-card{margin:12px 0;padding:14px;border:1px solid #dbe6d5;border-radius:18px;background:#fff}
+.ai-section-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;margin:10px 0}
+.ai-section-options label{display:flex;align-items:center;gap:8px;padding:7px;border-radius:10px;background:#f4f7f1}
+.approval-backdrop{position:fixed;inset:0;z-index:120;background:#10271dcc;backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px}
+.approval-card{width:min(100%,480px);max-height:85vh;overflow:auto;background:#fff;border-radius:24px;padding:24px;box-shadow:0 24px 80px #10271d66;border:1px solid #dce8d7}
+.approval-card h3{margin:0 0 10px;color:#14382a;font:700 24px Georgia,serif}
+.approval-card .approval-value{padding:14px;border-radius:14px;background:#f3f7ef;overflow-wrap:anywhere}
+.approval-card .actions{margin-top:16px}
+.assistant-msg.activity{border:1px solid #dfe8dc;background:#f5f8f2;color:#43554a;font-size:14px}
+.daily-analysis-card pre{white-space:pre-wrap;font:inherit;margin:10px 0}
 .model-progress{height:9px;border-radius:8px;background:#dce7d7;overflow:hidden;margin:10px 0}
 .model-progress i{display:block;width:0;height:100%;background:#1f6b45;transition:width .25s}
 @media(max-width:760px){nav{display:none}.wrap{padding-top:12px!important}.summary{gap:8px}.metric{border-radius:16px}.panel h2{font-size:22px}table{min-width:620px}}
@@ -500,7 +510,7 @@ function exportData(){exportGardenBackup();if($('backupMsg'))$('backupMsg').text
 
 // Local assistant prototype: reads and edits the same db used by the digital twin.
 let assistantPendingChange=null;
-function assistantAdd(role,title,body){const chat=$('assistantChat');if(!chat)return;const node=document.createElement('div');node.className='assistant-msg '+(role==='user'?'user':'bot');node.innerHTML='<b>'+esc(title)+'</b><p>'+esc(body).replace(/\n/g,'<br>')+'</p>';chat.appendChild(node);while(chat.children.length>80)chat.removeChild(chat.children[0]);chat.scrollTop=chat.scrollHeight;try{localStorage.setItem('gardenTwinAssistantChat_v1',chat.innerHTML)}catch(e){}} 
+function assistantAdd(role,title,body){const chat=$('assistantChat');if(!chat)return;const node=document.createElement('div');node.className='assistant-msg '+(role==='user'?'user':role==='activity'?'activity':'bot');node.innerHTML='<b>'+esc(title)+'</b><p>'+esc(body).replace(/\n/g,'<br>')+'</p>';chat.appendChild(node);while(chat.children.length>80)chat.removeChild(chat.children[0]);chat.scrollTop=chat.scrollHeight;try{localStorage.setItem('gardenTwinAssistantChat_v1',chat.innerHTML)}catch(e){}}
 function restoreAssistantChat(){try{const saved=localStorage.getItem('gardenTwinAssistantChat_v1');if(saved&&$('assistantChat'))$('assistantChat').innerHTML=saved}catch(e){}}
 function assistantAsk(raw){const input=$('assistantInput');if(input)input.value=raw;const form=$('assistantForm');if(form)form.requestSubmit()}
 function assistantAnswer(q){
@@ -694,18 +704,40 @@ function connectOpenRouter(){const k=($('openrouterApiKey')?.value||'').trim();i
 function disconnectOpenRouter(){try{sessionStorage.removeItem('doronkino_openrouter_key')}catch(e){}if($('openrouterApiKey'))$('openrouterApiKey').value='';if($('openrouterStatus'))$('openrouterStatus').textContent='OpenRouter отключён. Без ключа работает локальный справочник с ограниченными правилами; это не полноценная нейросеть и может не понять свободный вопрос.'}
 const localModelReplies=new Map();
 function setupLocalModelUI(){
- const section=$('assistant'),panel=section?.querySelector('.panel');if(!panel)return;
+ const section=$('assistant'),panel=section?.querySelector('.panel'),dashboard=$('dashboard');if(!panel)return;
  const cloudCard=panel.querySelector('#openrouterStatus')?.closest('.panel');if(cloudCard)cloudCard.remove();
- const heading=panel.querySelector('h2');if(heading)heading.textContent='Локальный ИИ-помощник участка';
- const intro=panel.querySelector(':scope > p');if(intro)intro.textContent='Скачиваемая языковая модель работает прямо на телефоне. После первоначальной загрузки ответы доступны без интернета; вопросы и данные участка не отправляются в облако.';
- const card=document.createElement('div');card.className='local-model-card';card.innerHTML='<strong>Модель Qwen2.5 1.5B · около 1 ГБ</strong><p class="muted">Для первой загрузки нужен интернет и не менее 1,2 ГБ свободного места. После установки интернет не нужен. Загрузка может занять время. <a href="https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF" target="_blank" rel="noopener">Модель и лицензия</a>.</p><div class="model-progress" aria-hidden="true"><i id="localModelProgress"></i></div><p id="localModelStatus" class="model-status" role="status" aria-live="polite">Проверяю доступность локальной модели…</p><div class="actions"><button type="button" class="primary" id="downloadLocalModel">Скачать модель на телефон</button><button type="button" id="deleteLocalModel">Удалить модель</button></div>';
+ const heading=panel.querySelector('h2');if(heading)heading.textContent='ИИ-помощник участка · Gemini и локальный режим';
+ const intro=panel.querySelector(':scope > p');if(intro)intro.textContent='Gemini отвечает на серверах Google быстрее, когда настроен API-ключ. Выбранные разделы отправляются Google для обработки. Если сеть или бесплатная квота недоступны, приложение использует локальную модель, если она установлена.';
+ const card=document.createElement('div');card.className='local-model-card';card.innerHTML='<strong>Локальная модель Qwen2.5 1.5B · запасной режим</strong><p class="muted">Работает на телефоне без интернета после загрузки. Модель и лицензия: <a href="https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF" target="_blank" rel="noopener">Qwen2.5 1.5B</a>.</p><div class="model-progress" aria-hidden="true"><i id="localModelProgress"></i></div><p id="localModelStatus" class="model-status" role="status" aria-live="polite">Проверяю доступность локальной модели…</p><div class="actions"><button type="button" class="primary" id="downloadLocalModel">Скачать запасную модель</button><button type="button" id="deleteLocalModel">Удалить модель</button></div><div class="cloud-ai-settings"><strong>Быстрый облачный ИИ · Gemini</strong><p class="muted">Нужен бесплатный API-ключ Google AI Studio. Запрос и выбранные ниже разделы отправляются Google по HTTPS для обработки. HTTPS защищает передачу, но не гарантирует, что провайдер не сохранит запрос. Бесплатная квота и условия могут меняться; не включайте платную оплату, если не хотите расходов.</p><p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Получить Gemini API-ключ</a></p><label for="geminiApiKey">API-ключ (хранится зашифрованным на этом телефоне)</label><input id="geminiApiKey" type="password" autocomplete="off" placeholder="Вставьте ключ Gemini" style="width:100%"><div class="actions"><button type="button" class="primary" id="saveGeminiKey">Сохранить ключ</button><button type="button" id="deleteGeminiKey">Отключить Gemini</button></div><p id="geminiStatus" class="model-status" role="status" aria-live="polite">Gemini не настроен. Будет использована локальная модель, если она установлена.</p><b>Какие разделы передавать</b><div class="ai-section-options"><label><input type="checkbox" data-ai-section="site" checked>Общие сведения и севооборот</label><label><input type="checkbox" data-ai-section="beds" checked>Грядки</label><label><input type="checkbox" data-ai-section="plants" checked>Растения</label><label><input type="checkbox" data-ai-section="harvest" checked>Урожай</label><label><input type="checkbox" data-ai-section="seasonEntries" checked>Сезоны</label><label><input type="checkbox" data-ai-section="work" checked>Работы</label><label><input type="checkbox" data-ai-section="problems" checked>Проблемы</label><label><input type="checkbox" data-ai-section="potatoes" checked>Картофель</label><label><input type="checkbox" data-ai-section="buildings" checked>Постройки</label><label><input type="checkbox" data-ai-section="other" checked>Объекты</label><label><input type="checkbox" data-ai-section="zones" checked>Зоны</label><label><input type="checkbox" data-ai-section="costs" checked>Расходы</label><label><input type="checkbox" data-ai-section="economyUses" checked>Использование урожая</label><label><input type="checkbox" data-ai-section="prices" checked>Цены</label><label><input type="checkbox" data-ai-section="objectNotes" checked>Заметки по объектам</label><label><input type="checkbox" data-ai-section="appleTrees" checked>Яблони</label><label><input type="checkbox" data-ai-section="development" checked>Развитие</label></div><p id="dailyAnalysisStatus" class="model-status" role="status" aria-live="polite">Ежедневный анализ ещё не настроен.</p></div></div>';
  const chat=$('assistantChat');panel.insertBefore(card,chat||null);
  if(heading)heading.setAttribute('tabindex','-1');
  const input=$('assistantInput');if(input)input.placeholder='Например: составь севооборот по моим грядкам';
- const greeting=chat?.querySelector('.assistant-msg.bot p');if(greeting)greeting.textContent='Привет! 🌱 Скачай локальную модель, чтобы задавать вопросы об участке офлайн. Изменения в базе помощник предложит отдельно и сохранит только после твоего подтверждения.';
+ const greeting=chat?.querySelector('.assistant-msg.bot p');if(greeting)greeting.textContent='Привет! 🌱 Настрой Gemini для быстрых ответов или скачай локальную модель для автономного режима. Помощник покажет, какие разделы использует; изменения сохранит только после подтверждения.';
  $('downloadLocalModel').onclick=()=>{const bridge=window.DoronkinoLocalAI;if(!bridge){refreshLocalModelStatus();return}bridge.downloadModel();refreshLocalModelStatus()};
  $('deleteLocalModel').onclick=()=>{if(window.DoronkinoLocalAI&&confirm('Удалить скачанную модель (около 1 ГБ) с телефона?'))window.DoronkinoLocalAI.deleteModel()};
+ $('saveGeminiKey').onclick=saveGeminiKey;
+ $('deleteGeminiKey').onclick=()=>{if(window.DoronkinoLocalAI&&confirm('Отключить Gemini и удалить сохранённый ключ с телефона?')){window.DoronkinoLocalAI.deleteGeminiApiKey();refreshGeminiStatus();updateDailyAnalysisContext()}};
+ document.querySelectorAll('[data-ai-section]').forEach(input=>{const key='doronkino_ai_section_'+input.dataset.aiSection;try{const saved=localStorage.getItem(key);if(saved!==null)input.checked=saved==='1'}catch(e){}input.addEventListener('change',()=>{try{localStorage.setItem(key,input.checked?'1':'0')}catch(e){}updateDailyAnalysisContext()})});
+ const dashboardCard=document.createElement('div');dashboardCard.className='panel daily-analysis-card';dashboardCard.innerHTML='<strong>Ежедневный анализ участка</strong><p id="dailyAnalysisReport" class="muted">Отчёт будет появляться здесь после фонового анализа около полуночи.</p><button type="button" id="refreshDailyAnalysis">Обновить отчёт</button>';if(dashboard)dashboard.append(dashboardCard);
+ $('refreshDailyAnalysis').onclick=refreshDailyReport;
+ refreshGeminiStatus();refreshDailyReport();
  refreshLocalModelStatus();setInterval(refreshLocalModelStatus,1000);
+ setInterval(refreshGeminiStatus,15000);setInterval(refreshDailyReport,30000);
+}
+function saveGeminiKey(){
+ const bridge=window.DoronkinoLocalAI,key=$('geminiApiKey')?.value.trim();
+ if(!bridge){$('geminiStatus').textContent='Gemini доступен только в Android-приложении.';return}
+ if(!key){$('geminiStatus').textContent='Вставьте API-ключ Gemini.';return}
+ try{const result=JSON.parse(bridge.saveGeminiApiKey(key));$('geminiApiKey').value='';$('geminiStatus').textContent=result.message||'Настройки Gemini обновлены.';if(result.ok)updateDailyAnalysisContext()}catch(error){$('geminiStatus').textContent='Не удалось сохранить ключ: '+error.message}
+}
+function refreshGeminiStatus(){
+ const status=$('geminiStatus'),bridge=window.DoronkinoLocalAI;if(!status)return;
+ if(!bridge){status.textContent='Gemini API можно настроить только в Android-приложении.';return}
+ try{status.textContent=bridge.hasGeminiApiKey()?'Gemini настроен. При ошибке доступна локальная модель, если она установлена.':'Gemini не настроен. Будет использована локальная модель, если она установлена.'}catch(error){status.textContent='Не удалось проверить Gemini: '+error.message}
+}
+function refreshDailyReport(){
+ const bridge=window.DoronkinoLocalAI,el=$('dailyAnalysisReport'),status=$('dailyAnalysisStatus');if(!bridge)return;
+ try{const raw=bridge.getDailyReport();if(raw){const report=JSON.parse(raw);if(el)el.textContent=report.text||'Отчёт пуст.';if(status)status.textContent='Последний анализ: '+new Date(report.time).toLocaleString('ru-RU')}else if(el&&bridge.hasGeminiApiKey())el.textContent='Отчёта пока нет. Android запустит анализ около полуночи; время зависит от энергосбережения и сети.';if(status&&!bridge.hasGeminiApiKey())status.textContent='Сохраните Gemini API-ключ, чтобы включить ночной анализ.'}catch(error){if(status)status.textContent='Не удалось прочитать отчёт: '+error.message}
 }
 function refreshLocalModelStatus(){
  const status=$('localModelStatus'),bar=$('localModelProgress'),download=$('downloadLocalModel'),remove=$('deleteLocalModel');
@@ -728,20 +760,44 @@ function localModelPrompt(question){
   seasonEntries:['year','crop','kg','area','amount','certainty','notes','mode'],
   work:['date','status','name','details'],
   problems:['date','status','object','category','observation','action'],
-  potatoes:['name','size','area','notes']
- },limits={beds:12,plants:6,harvest:8,seasonEntries:6,work:3,problems:3,potatoes:3},sections={};
+  potatoes:['name','size','area','notes'],
+  buildings:['name','size','area','details'],
+  other:['name','size','area','details'],
+  zones:['name','size','details'],
+  costs:['year','category','name','amount','notes'],
+  economyUses:['year','crop','kg','price','notes'],
+  prices:['year','crop','price','source','notes'],
+  objectNotes:['date','object','text','notes'],
+  appleTrees:['name','variety','age','place','notes'],
+  development:['year','crop','harvest','count','cost','notes']
+ },limits={beds:12,plants:6,harvest:8,seasonEntries:6,work:3,problems:3,potatoes:3,buildings:4,other:4,zones:4,costs:4,economyUses:4,prices:4,objectNotes:4,appleTrees:4,development:4},sections={};
  for(const [key,allowed] of Object.entries(fields)){
+  const sectionToggle=document.querySelector('[data-ai-section="'+key+'"]');
+  if(sectionToggle&&!sectionToggle.checked)continue;
   sections[key]=(context.sections[key]||[]).slice(-limits[key]).map(row=>{
    const out={};for(const field of allowed){const value=row[field];if(value!==undefined&&value!==null&&value!=='')out[field]=typeof value==='string'?value.slice(0,110):value}return out
   });
  }
- const facts={location:context.location,site:context.site,rotationNotes:context.rotationNotes,sections};
+ const facts={sections};
+ const siteToggle=document.querySelector('[data-ai-section="site"]');
+ if(!siteToggle||siteToggle.checked){facts.location='Вологодская область, Россия';facts.site={soil:context.site.soil,slope:context.site.slope,greenhouse:context.site.greenhouse};facts.rotationNotes=context.rotationNotes}
  let data=JSON.stringify(facts);
- for(const key of ['work','problems','plants','harvest','seasonEntries','beds']){
+ for(const key of Object.keys(sections)){
   while(data.length>3600&&sections[key].length>2){sections[key].shift();data=JSON.stringify(facts)}
  }
  return 'ДАННЫЕ УЧАСТКА (JSON):\n'+data+'\n\nВОПРОС ВЛАДЕЛЬЦА:\n'+question;
 }
+function dailyAnalysisPrompt(){
+ return 'Ты — агрономический помощник. Составь краткий ежедневный обзор по указанным фактам участка: 1) актуальные незавершённые работы и проблемы, 2) что проверить сегодня с учётом сезона, 3) пробелы в записях. Не выдумывай погоду, диагнозы или факты; не предлагай изменять базу и не выводи JSON. Если данных мало — скажи об этом. Используй выбранные владельцем разделы.\n\n'+localModelPrompt('Подготовь ежедневный обзор участка и практические следующие шаги.');
+}
+let dailyContextTimer=0;
+function updateDailyAnalysisContext(){
+ const bridge=window.DoronkinoLocalAI;if(!bridge||typeof db==='undefined'||!db)return;
+ clearTimeout(dailyContextTimer);
+ dailyContextTimer=setTimeout(()=>{try{const result=JSON.parse(bridge.scheduleDailyAnalysis(dailyAnalysisPrompt()));const status=$('dailyAnalysisStatus');if(status)status.textContent=result.message||'Настройки ежедневного анализа обновлены.'}catch(error){const status=$('dailyAnalysisStatus');if(status)status.textContent='Не удалось обновить ночной анализ: '+error.message}},500);
+}
+const originalGardenSave=save;
+save=function(){const result=originalGardenSave();if(result)updateDailyAnalysisContext();return result};
 window.onLocalModelReply=(id,answer,error)=>{
  const pending=localModelReplies.get(id);if(!pending)return;
  clearTimeout(pending.timer);localModelReplies.delete(id);
@@ -759,28 +815,57 @@ function askDownloadedLocalModel(question){
   try{bridge.generate(id,localModelPrompt(question))}catch(error){clearTimeout(timer);localModelReplies.delete(id);reject(error)}
  });
 }
+function askGeminiModel(question){
+ const bridge=window.DoronkinoLocalAI;if(!bridge||!bridge.hasGeminiApiKey())return Promise.resolve(null);
+ const instructions='Ты — практичный агрономический помощник. Отвечай кратко по-русски и используй только переданные факты. Не выдумывай погоду, болезни, анализы почвы и дозировки. Если пользователь явно просит изменить данные, после ответа добавь отдельный JSON в блоке ```json для одного действия: set_harvest_kg с crop и kg; set_bed_area с crop и area; set_rotation_notes с text; add_work с name, date, details; add_problem с object, observation, category. Никогда не изменяй данные молча: приложение запросит подтверждение. Если изменения не просили, JSON не выводи.\n\n';
+ return new Promise((resolve,reject)=>{
+  const id='gemini-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const timer=setTimeout(()=>{localModelReplies.delete(id);reject(new Error('Gemini отвечает слишком долго.'))},110000);
+  localModelReplies.set(id,{resolve,reject,timer});
+  try{bridge.generateGemini(id,instructions+localModelPrompt(question))}catch(error){clearTimeout(timer);localModelReplies.delete(id);reject(error)}
+ });
+}
+function assistantShowApproval(change){
+ assistantPendingChange=change;
+ const value=change.type==='set_rotation_notes'?`Предлагаемый текст:<br><b>${esc(change.value)}</b>`:
+  change.type==='add_work'?`Новая работа: <b>${esc(change.value.name)}</b><br>Дата: ${esc(change.value.date)}<br>${esc(change.value.details||'')}`:
+  change.type==='add_problem'?`Новое наблюдение: <b>${esc(change.value.object)}</b><br>${esc(change.value.observation)}`:
+  `Сейчас: <b>${esc(change.old??'не указано')}</b><br>Предлагается: <b>${esc(change.value)}${change.type==='set_harvest_kg'?' кг':change.type==='set_bed_area'?' м²':''}</b>`;
+ $('assistantPending').innerHTML=`<div class="approval-backdrop"><section class="approval-card" role="dialog" aria-modal="true" aria-labelledby="approvalTitle" tabindex="-1"><h3 id="approvalTitle">Проверить изменение</h3><p>Помощник предлагает обновить раздел «${esc(change.label)}». Данные пока не изменены.</p><div class="approval-value">${value}</div><p class="muted">${esc(change.note||'Сохраняйте только если предложение верно.')}</p><div class="actions"><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить изменение</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div></section></div>`;
+ $('assistantPending').querySelector('[role="dialog"]')?.focus();
+}
 async function handleLocalAssistantSubmit(event){
  event.preventDefault();event.stopImmediatePropagation();
  const input=$('assistantInput'),question=input.value.trim();if(!question)return;
  assistantAdd('user','Ты',question);input.value='';$('assistantPending').innerHTML='';
  const directChange=assistantPrepareChange(question);
  if(directChange){
-  assistantPendingChange=directChange;
-  $('assistantPending').innerHTML=`<div class="assistant-pending"><b>Подтверди изменение</b><p>Поле: ${esc(directChange.label)}<br>Сейчас: <b>${esc(directChange.old??'не указано')}</b><br>Новое значение: <b>${esc(directChange.value)} кг</b></p><p class="muted">Данные изменятся только после твоего подтверждения.</p><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить и сохранить</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div>`;
+  assistantShowApproval(directChange);
   return;
  }
  const submit=$('assistantForm')?.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='Модель отвечает…'}
  try{
-  const answer=await askDownloadedLocalModel(question);
+  const sectionTitles={site:'общие сведения и севооборот',beds:'грядки',plants:'растения',harvest:'урожай',seasonEntries:'сезоны',work:'работы',problems:'проблемы',potatoes:'картофель',buildings:'постройки',other:'объекты',zones:'зоны',costs:'расходы',economyUses:'использование урожая',prices:'цены',objectNotes:'заметки по объектам',appleTrees:'яблони',development:'развитие'};
+  const sections=Object.keys(sectionTitles).filter(key=>document.querySelector('[data-ai-section="'+key+'"]')?.checked).map(key=>sectionTitles[key]);
+  assistantAdd('activity','Действие помощника','Проверяю выбранные разделы: '+(sections.length?sections.join(', '):'общие сведения')+'.');
+  let answer=null,cloudError=null;
+  if(window.DoronkinoLocalAI?.hasGeminiApiKey()){
+   assistantAdd('activity','Облачный запрос','Передаю выбранные записи в Gemini по HTTPS. Провайдер получает содержание запроса для подготовки ответа.');
+   try{answer=await askGeminiModel(question)}catch(error){cloudError=error;assistantAdd('activity','Резервный режим','Gemini недоступен: '+error.message+' Проверяю локальную модель.')}
+  }
+  if(!answer&&window.DoronkinoLocalAI){
+   const state=JSON.parse(window.DoronkinoLocalAI.getStatus());
+   if(state.ready)answer=await askDownloadedLocalModel(question);
+  }
   if(answer){
-   const parsed=parseAssistantAction(answer);assistantAdd('bot','Локальный ИИ',parsed.text||'Ответ готов.');
+   const parsed=parseAssistantAction(answer);assistantAdd('bot',cloudError?'Локальный ИИ':'ИИ-помощник',parsed.text||'Ответ готов.');
    if(parsed.change){
-    assistantPendingChange=parsed.change;const c=parsed.change;
-    const detail=c.type==='set_rotation_notes'?`Предлагаемый текст: ${esc(c.value)}`:c.type==='add_work'?`Добавить работу: ${esc(c.value.name)} · ${esc(c.value.date)}`:c.type==='add_problem'?`Добавить наблюдение: ${esc(c.value.observation)}`:`Сейчас: <b>${esc(c.old??'не указано')}</b><br>Новое значение: <b>${esc(c.value)}${c.type==='set_harvest_kg'?' кг':c.type==='set_bed_area'?' м²':''}</b>`;
-    $('assistantPending').innerHTML=`<div class="assistant-pending"><b>ИИ предлагает изменение базы</b><p>${detail}</p><p class="muted">${esc(c.note||'Не внесено. Изменится только после подтверждения.')}</p><button class="primary" type="button" onclick="assistantConfirmChange()">Подтвердить и сохранить</button><button type="button" onclick="assistantCancelChange()">Отмена</button></div>`;
+    assistantAdd('activity','Проверка безопасности','Предложение не сохранено. Требуется ваше подтверждение.');
+    assistantShowApproval(parsed.change);
    }
-  }else assistantAdd('bot','Локальный справочник',assistantAnswer(question)+'\n\nЧтобы получить свободные ответы офлайн, скачайте модель в карточке выше.');
- }catch(error){assistantAdd('bot','Локальный помощник',assistantAnswer(question)+'\n\n'+error.message)}
+  }else if(cloudError)throw cloudError;
+  else assistantAdd('bot','Локальный справочник',assistantAnswer(question)+'\n\nНастройте Gemini или скачайте локальную модель для свободных ответов.');
+ }catch(error){assistantAdd('bot','Помощник',assistantAnswer(question)+'\n\n'+error.message)}
  finally{if(submit){submit.disabled=false;submit.textContent='Отправить'}}
 }
 document.addEventListener('submit',event=>{if(event.target?.id==='assistantForm')handleLocalAssistantSubmit(event)},true);

@@ -39,6 +39,10 @@ jobs:
           mv AndroidManifest.xml app/src/main/AndroidManifest.xml
           mv MainActivity.java app/src/main/java/ru/doronkino/garden/MainActivity.java
           cp LocalModelBridge.java app/src/main/java/ru/doronkino/garden/LocalModelBridge.java
+          cp CloudAIStorage.java app/src/main/java/ru/doronkino/garden/CloudAIStorage.java
+          cp GeminiClient.java app/src/main/java/ru/doronkino/garden/GeminiClient.java
+          cp DailyAnalysisScheduler.java app/src/main/java/ru/doronkino/garden/DailyAnalysisScheduler.java
+          cp DailyAnalysisJobService.java app/src/main/java/ru/doronkino/garden/DailyAnalysisJobService.java
           cp local_llm.cpp app/src/main/cpp/local_llm.cpp
           cp index.html app/src/main/assets/index.html
           cp manifest.webmanifest app/src/main/assets/manifest.webmanifest
@@ -47,6 +51,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+
+      - name: Configure persistent APK signing when available
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.DORONKINO_SIGNING_KEY_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.DORONKINO_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ] || [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::warning::Persistent APK signing is not configured; this build uses a temporary debug signing key."
+            exit 0
+          fi
+          KEY_FILE="$RUNNER_TEMP/doronkino-signing-key.p12"
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          echo "DORONKINO_SIGNING_KEY_FILE=$KEY_FILE" >> "$GITHUB_ENV"
+          echo "DORONKINO_SIGNING_PASSWORD=$SIGNING_PASSWORD" >> "$GITHUB_ENV"
 
       - run: gradle assembleDebug --no-daemon
 

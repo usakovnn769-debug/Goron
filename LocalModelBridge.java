@@ -26,6 +26,7 @@ public final class LocalModelBridge {
     private final Activity activity;
     private final WebView webView;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService cloudExecutor = Executors.newSingleThreadExecutor();
     private final File modelFile;
     private volatile String phase = "checking";
     private volatile String message = "Проверяю локальную модель…";
@@ -178,6 +179,100 @@ public final class LocalModelBridge {
     }
 
     @JavascriptInterface
+    public String saveGeminiApiKey(String apiKey) {
+        if (closed || apiKey == null || apiKey.trim().length() < 20 || apiKey.length() > 256) {
+            return "{\"ok\":false,\"message\":\"Проверьте API-ключ Gemini.\"}";
+        }
+        try {
+            CloudAIStorage.put(activity, "api_key", apiKey.trim());
+            String dailyPrompt = CloudAIStorage.get(activity, "daily_prompt");
+            if (dailyPrompt != null && !dailyPrompt.isEmpty()) {
+                DailyAnalysisScheduler.scheduleNext(activity);
+            }
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).runOnUiThread(
+                        ((MainActivity) activity)::requestNotificationPermission);
+            }
+            return "{\"ok\":true,\"message\":\"Ключ сохранён в зашифрованном виде на этом телефоне.\"}";
+        } catch (Exception error) {
+            try {
+                return new JSONObject().put("ok", false)
+                        .put("message", error.getMessage() == null
+                                ? "Не удалось безопасно сохранить ключ." : error.getMessage()).toString();
+            } catch (Exception ignored) {
+                return "{\"ok\":false,\"message\":\"Не удалось безопасно сохранить ключ.\"}";
+            }
+        }
+    }
+
+    @JavascriptInterface
+    public boolean hasGeminiApiKey() {
+        try {
+            String key = CloudAIStorage.get(activity, "api_key");
+            return key != null && !key.isEmpty();
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void deleteGeminiApiKey() {
+        CloudAIStorage.remove(activity, "api_key");
+        CloudAIStorage.remove(activity, "daily_prompt");
+        DailyAnalysisScheduler.cancel(activity);
+    }
+
+    @JavascriptInterface
+    public String scheduleDailyAnalysis(String prompt) {
+        if (closed || prompt == null || prompt.trim().isEmpty() || prompt.length() > 12_000) {
+            return "{\"ok\":false,\"message\":\"Не удалось подготовить контекст ночного анализа.\"}";
+        }
+        try {
+            CloudAIStorage.put(activity, "daily_prompt", prompt);
+            if (hasGeminiApiKey()) {
+                DailyAnalysisScheduler.scheduleNext(activity);
+                return "{\"ok\":true,\"message\":\"Ежедневный анализ запланирован около полуночи.\"}";
+            }
+            DailyAnalysisScheduler.cancel(activity);
+            return "{\"ok\":false,\"message\":\"Сохраните Gemini API-ключ, чтобы включить ночной анализ.\"}";
+        } catch (Exception error) {
+            try {
+                return new JSONObject().put("ok", false)
+                        .put("message", error.getMessage() == null
+                                ? "Не удалось сохранить настройки ежедневного анализа." : error.getMessage()).toString();
+            } catch (Exception ignored) {
+                return "{\"ok\":false,\"message\":\"Не удалось сохранить настройки ежедневного анализа.\"}";
+            }
+        }
+    }
+
+    @JavascriptInterface
+    public String getDailyReport() {
+        try {
+            String report = CloudAIStorage.get(activity, "daily_report");
+            return report == null ? "" : report;
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public void generateGemini(String requestId, String prompt) {
+        if (closed || prompt == null || prompt.trim().isEmpty() || prompt.length() > 18_000) {
+            postReply(requestId, "", "Запрос слишком длинный для Gemini.");
+            return;
+        }
+        cloudExecutor.execute(() -> {
+            try {
+                postReply(requestId, GeminiClient.generate(activity, prompt), null);
+            } catch (Exception error) {
+                postReply(requestId, "", error.getMessage() == null
+                        ? "Не удалось связаться с Gemini." : error.getMessage());
+            }
+        });
+    }
+
+    @JavascriptInterface
     public synchronized void deleteModel() {
         if (busy || closed) {
             return;
@@ -206,6 +301,7 @@ public final class LocalModelBridge {
     void close() {
         closed = true;
         executor.shutdownNow();
+        cloudExecutor.shutdownNow();
     }
 
     private void loadExistingModel() {
