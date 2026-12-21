@@ -729,7 +729,7 @@ function localModelPrompt(question){
   work:['date','status','name','details'],
   problems:['date','status','object','category','observation','action'],
   potatoes:['name','size','area','notes']
- },limits={beds:20,plants:10,harvest:16,seasonEntries:16,work:4,problems:4,potatoes:4},sections={};
+ },limits={beds:12,plants:6,harvest:8,seasonEntries:6,work:3,problems:3,potatoes:3},sections={};
  for(const [key,allowed] of Object.entries(fields)){
   sections[key]=(context.sections[key]||[]).slice(-limits[key]).map(row=>{
    const out={};for(const field of allowed){const value=row[field];if(value!==undefined&&value!==null&&value!=='')out[field]=typeof value==='string'?value.slice(0,110):value}return out
@@ -737,8 +737,8 @@ function localModelPrompt(question){
  }
  const facts={location:context.location,site:context.site,rotationNotes:context.rotationNotes,sections};
  let data=JSON.stringify(facts);
- for(const key of ['work','problems','plants','harvest','seasonEntries']){
-  while(data.length>7200&&sections[key].length>4){sections[key].shift();data=JSON.stringify(facts)}
+ for(const key of ['work','problems','plants','harvest','seasonEntries','beds']){
+  while(data.length>3600&&sections[key].length>2){sections[key].shift();data=JSON.stringify(facts)}
  }
  return 'ДАННЫЕ УЧАСТКА (JSON):\n'+data+'\n\nВОПРОС ВЛАДЕЛЬЦА:\n'+question;
 }

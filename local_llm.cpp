@@ -108,7 +108,7 @@ Java_ru_doronkino_garden_LocalModelBridge_nativeGenerate(JNIEnv *env, jclass, js
         const std::string formatted =
                 "<|im_start|>system\n"
                 "Ты — агрономический помощник семьи в Доронкино, Вологодская область. "
-                "Отвечай по-русски кратко и полезно. Используй сведения об участке из запроса, "
+                "Отвечай по-русски кратко, не более 5 предложений. Используй сведения об участке из запроса, "
                 "не выдумывай факты, погоду, болезни, анализы почвы и дозировки. Отделяй "
                 "известное от предположений. Если данных не хватает, уточни это. Если пользователь "
                 "просит изменить данные, сначала дай ответ, затем отдельный JSON в блоке ```json "
@@ -117,13 +117,13 @@ Java_ru_doronkino_garden_LocalModelBridge_nativeGenerate(JNIEnv *env, jclass, js
                 "<|im_end|>\n<|im_start|>user\n" + prompt +
                 "\n<|im_end|>\n<|im_start|>assistant\n";
         const std::vector<llama_token> tokens = tokenize(vocab, formatted);
-        const uint32_t requested_output = static_cast<uint32_t>(std::max(96, std::min(256, max_tokens)));
+        const uint32_t requested_output = static_cast<uint32_t>(std::max(64, std::min(160, max_tokens)));
         if (tokens.empty() || tokens.size() + 8 >= context_size) {
             throw std::runtime_error("Слишком много данных для одного вопроса. Сократите запрос.");
         }
         const uint32_t output_limit = std::min(
                 requested_output, context_size - static_cast<uint32_t>(tokens.size()) - 8);
-        if (output_limit < 96) {
+        if (output_limit < 64) {
             throw std::runtime_error("Данных участка слишком много для контекста модели. Сузьте вопрос.");
         }
 

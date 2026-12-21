@@ -165,7 +165,7 @@ public final class LocalModelBridge {
         }
         executor.execute(() -> {
             try {
-                String answer = nativeGenerate(prompt, 320);
+                String answer = nativeGenerate(prompt, 160);
                 if (answer == null || answer.trim().isEmpty()) {
                     postReply(requestId, "", "Локальная модель не сгенерировала ответ. Попробуйте сократить вопрос.");
                 } else {
