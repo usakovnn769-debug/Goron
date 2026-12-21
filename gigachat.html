@@ -1,0 +1,25 @@
+<button id="gcOpen" style="position:fixed;right:12px;bottom:110px;z-index:9998;background:#1f6b45;color:#fff;border:0;border-radius:24px;padding:14px 18px;font-size:16px">GigaChat</button>
+<div id="gcBox" style="display:none;position:fixed;inset:0;z-index:9999;background:#fff;color:#172b22;overflow:auto;padding:20px;font-size:16px">
+<button id="gcClose">Закрыть</button><h2>GigaChat</h2>
+<p><input id="gcKey" type="password" placeholder="Authorization Key" style="width:100%;font-size:16px;padding:10px"><button id="gcSave">Сохранить ключ</button></p>
+<p><label><input id="gcData" type="checkbox"> Отправить в Сбер данные участка вместе с вопросом</label></p>
+<textarea id="gcQ" rows="4" placeholder="Ваш вопрос" style="width:100%;font-size:16px"></textarea>
+<button id="gcAsk" style="padding:12px 20px">Спросить</button>
+<p id="gcA" style="white-space:pre-wrap"></p></div>
+<script>(function(){
+var $=function(i){return document.getElementById(i)},api=window.DoronkinoLocalAI,old=null,wrapped=false;
+$('gcOpen').onclick=function(){$('gcBox').style.display='block';
+ if(!wrapped){wrapped=true;old=window.onLocalModelReply;window.onLocalModelReply=function(id,a,e){
+  if(String(id).indexOf('giga-')===0){$('gcA').textContent=e||a;$('gcAsk').disabled=false}else if(old)old(id,a,e)}}
+ if(!api)$('gcA').textContent='Работает только в приложении на телефоне.';
+ else if(api.hasYandexCredentials())$('gcA').textContent='Ключ уже сохранён.'};
+$('gcClose').onclick=function(){$('gcBox').style.display='none'};
+$('gcSave').onclick=function(){if(!api)return;var r=JSON.parse(api.saveYandexCredentials($('gcKey').value.trim(),'gigachat2026'));
+ $('gcA').textContent=r.ok?'Ключ сохранён на этом телефоне.':'Не удалось сохранить. Проверьте, что ключ скопирован целиком.';if(r.ok)$('gcKey').value=''};
+$('gcAsk').onclick=function(){var q=$('gcQ').value.trim();if(!q||!api)return;
+ var p='Ты помощник по огороду в деревне Доронкино (Вологодская область). Отвечай по-русски.\nВопрос: '+q.slice(0,2000);
+ if($('gcData').checked){var d='';try{d=JSON.stringify(JSON.parse(localStorage.getItem('gardenTwinDoronkino_v1')),function(k,v){return k==='photos'||(typeof v==='string'&&v.indexOf('data:')===0)?undefined:v})||''}catch(e){}
+  if(!d||d==='null'){$('gcA').textContent='Сохранённые данные участка не найдены. Снимите галочку и спросите без них.';return}
+  p+='\nДанные участка (могут быть обрезаны): '+d.slice(0,14000)}
+ $('gcAsk').disabled=true;$('gcA').textContent='Думаю…';api.generateYandexGPT('giga-'+Date.now(),p)};
+})();</script>
