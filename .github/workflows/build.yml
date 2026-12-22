@@ -39,6 +39,7 @@ jobs:
           mv AndroidManifest.xml app/src/main/AndroidManifest.xml
           mv MainActivity.java app/src/main/java/ru/doronkino/garden/MainActivity.java
           cp LocalModelBridge.java app/src/main/java/ru/doronkino/garden/LocalModelBridge.java
+          cp GigaChatClient.java app/src/main/java/ru/doronkino/garden/GigaChatClient.java
           cp CloudAIStorage.java app/src/main/java/ru/doronkino/garden/CloudAIStorage.java
           cp YandexGPTClient.java app/src/main/java/ru/doronkino/garden/YandexGPTClient.java
           cp DailyAnalysisScheduler.java app/src/main/java/ru/doronkino/garden/DailyAnalysisScheduler.java
