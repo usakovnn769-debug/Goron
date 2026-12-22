@@ -23,13 +23,13 @@ public final class DailyAnalysisJobService extends JobService {
         new Thread(() -> {
             try {
                 String prompt = CloudAIStorage.get(this, "daily_prompt");
-                String credentials = CloudAIStorage.get(this, "yandex_credentials");
+                String credentials = CloudAIStorage.get(this, "giga_credentials");
                 if (prompt == null || prompt.trim().isEmpty() || credentials == null || credentials.isEmpty()) {
                     postNotification("Ежедневный анализ не настроен",
                             "Откройте приложение и настройте YandexGPT для ежедневного отчёта.");
                     return;
                 }
-                String report = YandexGPTClient.generate(this, prompt);
+                String report = GigaChatClient.generate(this, prompt);
                 JSONObject saved = new JSONObject()
                         .put("text", report)
                         .put("time", System.currentTimeMillis());
