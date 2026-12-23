@@ -260,8 +260,29 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String loadAutomaticBackup()
-            // Хранит один предыдущий снимок базы отдельно от основной резервной копии.
+                @JavascriptInterface
+        public String loadAutomaticBackup() {
+            AtomicFile backup = new AtomicFile(
+                    new File(MainActivity.this.getFilesDir(), "garden-database-backup.json"));
+
+            try (InputStream input = backup.openRead();
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    if (output.size() > 4_000_000) {
+                        Log.e(TAG, "Автоматическая копия превышает допустимый размер");
+                        return "";
+                    }
+                }
+                return output.toString("UTF-8");
+            } catch (Exception error) {
+                Log.w(TAG, "Не удалось прочитать автоматическую резервную копию", error);
+                return "";
+            }
+        }
+
         @JavascriptInterface
         public boolean saveUndoSnapshot(String json) {
             if (json == null || json.isEmpty() || json.length() > 4_000_000) {
@@ -280,9 +301,7 @@ public class MainActivity extends Activity {
                 undo.finishWrite(output);
                 return true;
             } catch (Exception error) {
-                if (output != null) {
-                    undo.failWrite(output);
-                }
+                if (output != null) undo.failWrite(output);
                 Log.e(TAG, "Не удалось сохранить точку отмены", error);
                 return false;
             }
@@ -299,14 +318,10 @@ public class MainActivity extends Activity {
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     output.write(buffer, 0, count);
-                    if (output.size() > 4_000_000) {
-                        Log.e(TAG, "Снимок отмены превышает допустимый размер");
-                        return "";
-                    }
+                    if (output.size() > 4_000_000) return "";
                 }
                 return output.toString("UTF-8");
             } catch (Exception error) {
-                // Отсутствие снимка при первом запуске — нормальная ситуация.
                 Log.d(TAG, "Снимок отмены пока отсутствует");
                 return "";
             }
@@ -322,7 +337,6 @@ public class MainActivity extends Activity {
                 Log.w(TAG, "Не удалось удалить использованный снимок отмены", error);
             }
         }
-        {
             AtomicFile backup = new AtomicFile(
                     new File(MainActivity.this.getFilesDir(), "garden-database-backup.json"));
 
