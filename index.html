@@ -2060,4 +2060,143 @@ window.addEventListener('load',function(){
   },true);
 })();
 </script>
+  <!-- ВСТАВИТЬ ЭТОТ SCRIPT ПЕРЕД ПОСЛЕДНИМ </body> В index.html -->
+<script>
+(function () {
+  'use strict';
+
+  const bridge = window.DoronkinoFiles;
+  const status = document.getElementById('globalSaveStatus');
+  if (!bridge || typeof bridge.saveUndoSnapshot !== 'function'
+      || typeof bridge.loadUndoSnapshot !== 'function'
+      || typeof bridge.clearUndoSnapshot !== 'function') {
+    console.warn('Отмена изменений доступна только в Android-приложении с обновлённым FileBridge.');
+    return;
+  }
+
+  // Кнопка находится отдельно от текста статуса, чтобы автосохранение
+  // не удаляло её при обновлении status.textContent.
+  const controls = document.createElement('div');
+  controls.id = 'undoControls';
+  controls.style.cssText = 'margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Отменить последнее изменение';
+  button.disabled = true;
+  button.style.cssText = 'border:1px solid #d6e0d2;border-radius:9px;padding:9px 12px;background:#fffefa;color:#25332b;font-weight:700;';
+  button.addEventListener('click', undoLastChange);
+  controls.appendChild(button);
+
+  if (status && status.parentNode) {
+    status.parentNode.insertBefore(controls, status.nextSibling);
+  } else {
+    document.body.insertBefore(controls, document.body.firstChild);
+  }
+
+  function hasSnapshot() {
+    try {
+      return !!bridge.loadUndoSnapshot();
+    } catch (error) {
+      console.warn('Не удалось проверить точку отмены', error);
+      return false;
+    }
+  }
+
+  function updateUndoButton() {
+    button.disabled = !hasSnapshot();
+    button.textContent = button.disabled
+      ? 'Отменить последнее изменение — пока нечего'
+      : 'Отменить последнее изменение';
+  }
+
+  // Оборачиваем уже существующее сохранение, не заменяя его логику.
+  const previousSave = window.save;
+  if (typeof previousSave !== 'function') {
+    console.error('Функция save не найдена: отмена изменений не подключена.');
+    controls.remove();
+    return;
+  }
+
+  window.save = function () {
+    let before = null;
+    try {
+      before = localStorage.getItem('gardenTwinDoronkino_v1');
+    } catch (error) {
+      console.warn('Не удалось прочитать предыдущую базу для отмены', error);
+    }
+
+    const result = previousSave.apply(this, arguments);
+
+    if (result && before) {
+      try {
+        const after = localStorage.getItem('gardenTwinDoronkino_v1');
+        // Не создаём точку отмены при обычном автосохранении без изменений.
+        if (after && after !== before) {
+          const saved = bridge.saveUndoSnapshot(before);
+          if (!saved) console.warn('Основные данные сохранены, но точка отмены не записалась.');
+        }
+      } catch (error) {
+        console.warn('Не удалось обновить точку отмены', error);
+      }
+    }
+
+    updateUndoButton();
+    return result;
+  };
+
+  function undoLastChange() {
+    let raw = '';
+    try {
+      raw = bridge.loadUndoSnapshot();
+    } catch (error) {
+      alert('Не удалось прочитать точку отмены. Текущие данные не менялись.');
+      return;
+    }
+
+    if (!raw) {
+      updateUndoButton();
+      alert('Пока нет сохранённого изменения для отмены.');
+      return;
+    }
+
+    let restored;
+    try {
+      restored = JSON.parse(raw);
+      validateGardenDatabase(restored);
+    } catch (error) {
+      alert('Точка отмены повреждена или имеет неизвестный формат. Текущая база не изменена.');
+      return;
+    }
+
+    if (!confirm('Вернуть базу к состоянию до последнего сохранённого изменения?')) return;
+
+    const current = structuredClone(db);
+    db = restored;
+
+    if (!save()) {
+      db = current;
+      try { render(); } catch (error) {}
+      alert('Не удалось сохранить отмену. Текущие данные восстановлены в памяти.');
+      updateUndoButton();
+      return;
+    }
+
+    // После успешного возврата удаляем использованную точку,
+    // чтобы кнопка не могла повторно применить устаревший снимок.
+    try {
+      bridge.clearUndoSnapshot();
+    } catch (error) {
+      console.warn('Не удалось очистить использованную точку отмены', error);
+    }
+
+    try { render(); } catch (error) {
+      console.warn('База восстановлена, но не все экраны обновились', error);
+    }
+    updateUndoButton();
+    alert('Последнее изменение отменено.');
+  }
+
+  updateUndoButton();
+})();
+</script>
 </body></html>
