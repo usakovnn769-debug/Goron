@@ -260,7 +260,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-                @JavascriptInterface
         public String loadAutomaticBackup() {
             AtomicFile backup = new AtomicFile(
                     new File(MainActivity.this.getFilesDir(), "garden-database-backup.json"));
@@ -337,25 +336,4 @@ public class MainActivity extends Activity {
                 Log.w(TAG, "Не удалось удалить использованный снимок отмены", error);
             }
         }
-            AtomicFile backup = new AtomicFile(
-                    new File(MainActivity.this.getFilesDir(), "garden-database-backup.json"));
-
-            try (InputStream input = backup.openRead();
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, count);
-                    if (output.size() > 4_000_000) {
-                        Log.e(TAG, "Автоматическая копия превышает допустимый размер");
-                        return "";
-                    }
-                }
-                return output.toString("UTF-8");
-            } catch (Exception error) {
-                Log.w(TAG, "Не удалось прочитать автоматическую резервную копию", error);
-                return "";
-            }
-        }
-    }
-}
+            
