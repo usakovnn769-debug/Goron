@@ -336,4 +336,5 @@ public class MainActivity extends Activity {
                 Log.w(TAG, "Не удалось удалить использованный снимок отмены", error);
             }
         }
-            
+                }
+}
