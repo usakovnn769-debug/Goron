@@ -106,7 +106,7 @@ final class GigaChatClient {
         }
 
         JSONObject body = new JSONObject()
-                .put("model", "GigaChat")
+                .put("model", "GigaChat-2-Max")
                 .put("messages", new JSONArray()
                         .put(new JSONObject()
                                 .put("role", "system")
