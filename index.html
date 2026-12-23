@@ -696,7 +696,7 @@ if (ok && window.DoronkinoFiles &&
     }
 }
  const status=$('backupStatus');
- if(status)status.textContent=!ok?'ОШИБКА сохранения: восстановлена последняя сохранённая версия в памяти, если она была доступна. Немедленно скачай JSON-копию и освободи место в хранилище.':(backupOk?'Автосохранение проверено · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · резервная копия доступна':'Основная запись сохранена, но резервную копию обновить не удалось. Скачай JSON-копию.');
+ if(status)status.textContent=!ok?'ОШИБКА сохранения: восстановлена последняя сохранённая версия в памяти. Немедленно скачай JSON-копию.':(backupOk&&nativeBackupOk?'Автосохранение проверено · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · две резервные копии доступны':'Основная запись сохранена, но не все резервные копии обновлены. Скачай JSON-копию.');
  try{renderMetrics();renderStats();if(typeof renderDashboard==='function')renderDashboard();if(typeof renderAnalytics==='function')renderAnalytics()}catch(renderError){console.warn('Не удалось обновить показатели после сохранения',renderError)}
  return ok
 }
