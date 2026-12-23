@@ -1,5 +1,10 @@
 package ru.doronkino.garden;
 
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -155,6 +160,59 @@ public class MainActivity extends Activity {
         if (web != null && web.canGoBack()) {
             web.goBack();
         } else {
+            @JavascriptInterface
+public boolean saveAutomaticBackup(String json) {
+    if (json == null || json.isEmpty() || json.length() > 4000000) {
+        return false;
+    }
+
+    AtomicFile backup = new AtomicFile(
+            new File(getFilesDir(), "garden-database-backup.json")
+    );
+
+    FileOutputStream output = null;
+
+    try {
+        output = backup.startWrite();
+        output.write(json.getBytes(StandardCharsets.UTF_8));
+        output.flush();
+        output.getFD().sync();
+        backup.finishWrite(output);
+        return true;
+    } catch (Exception error) {
+        if (output != null) {
+            backup.failWrite(output);
+        }
+        return false;
+    }
+}
+
+@JavascriptInterface
+public String loadAutomaticBackup() {
+    File file = new File(
+            getFilesDir(), "garden-database-backup.json"
+    );
+
+    if (!file.isFile() || file.length() > 4000000) {
+        return "";
+    }
+
+    try (FileInputStream input = new FileInputStream(file);
+         ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+
+        byte[] buffer = new byte[8192];
+        int count;
+
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+        }
+
+        return output.toString("UTF-8");
+
+    } catch (Exception error) {
+        return "";
+    }
+}
             super.onBackPressed();
         }
     }
