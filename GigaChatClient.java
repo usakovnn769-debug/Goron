@@ -33,7 +33,7 @@ final class GigaChatClient {
     private static final String OAUTH_URL =
             "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
     private static final String CHAT_URL =
-            "https://gigachat.devices.sberbank.ru/api/v1/chat/completions";
+            "https://api.giga.chat/v1/chat/completions";
     private static final String SCOPE = "GIGACHAT_API_PERS";
     private static final long TOKEN_TTL_MS = 25 * 60 * 1000L;
 
@@ -106,7 +106,7 @@ final class GigaChatClient {
         }
 
         JSONObject body = new JSONObject()
-                .put("model", "GigaChat-2-Max")
+                .put("model", "GigaChat-3-Ultra")
                 .put("messages", new JSONArray()
                         .put(new JSONObject()
                                 .put("role", "system")
