@@ -1,9 +1,9 @@
 package ru.doronkino.garden;
 
 import android.util.AtomicFile;
+import android.util.Log;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
 import android.Manifest;
 import android.app.Activity;
@@ -30,6 +30,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
+    private static final String TAG = "DoronkinoMain";
     private static final int REQ_CREATE = 9101;
     private static final int REQ_OPEN = 9102;
 
@@ -90,6 +91,39 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new FileBridge(), "DoronkinoFiles");
 
         web.loadUrl("file:///android_asset/index.html");
+
+        // JobScheduler сохраняет задания, но при первом запуске/обновлении
+        // восстанавливаем расписание из уже сохранённых зашифрованных настроек.
+        restoreDailyAnalysisSchedule();
+    }
+
+    private void restoreDailyAnalysisSchedule() {
+        Thread thread = new Thread(() -> {
+            try {
+                String prompt = CloudAIStorage.get(this, "daily_prompt");
+                String rawCredentials = CloudAIStorage.get(this, "giga_credentials");
+
+                if (prompt == null || prompt.trim().isEmpty()
+                        || rawCredentials == null || rawCredentials.trim().isEmpty()) {
+                    DailyAnalysisScheduler.cancel(this);
+                    return;
+                }
+
+                JSONObject credentials = new JSONObject(rawCredentials);
+                String authKey = credentials.optString("auth_key", "").trim();
+                if (authKey.isEmpty()) {
+                    DailyAnalysisScheduler.cancel(this);
+                    return;
+                }
+
+                DailyAnalysisScheduler.scheduleNext(this);
+            } catch (Exception error) {
+                // Не удаляем сохранённые настройки и не сбрасываем базу при ошибке чтения.
+                Log.w(TAG, "Не удалось восстановить расписание ежедневного анализа", error);
+            }
+        }, "doronkino-restore-daily-schedule");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @Override
@@ -198,17 +232,15 @@ public class MainActivity extends Activity {
                 }
             });
         }
-   @JavascriptInterface
+
+        @JavascriptInterface
         public boolean saveAutomaticBackup(String json) {
-            if (json == null || json.isEmpty() || json.length() > 4000000) {
+            if (json == null || json.isEmpty() || json.length() > 4_000_000) {
                 return false;
             }
 
             AtomicFile backup = new AtomicFile(
-                    new File(MainActivity.this.getFilesDir(),
-                            "garden-database-backup.json")
-            );
-
+                    new File(MainActivity.this.getFilesDir(), "garden-database-backup.json"));
             FileOutputStream output = null;
 
             try {
@@ -222,34 +254,30 @@ public class MainActivity extends Activity {
                 if (output != null) {
                     backup.failWrite(output);
                 }
+                Log.e(TAG, "Не удалось записать автоматическую резервную копию", error);
                 return false;
             }
         }
 
         @JavascriptInterface
         public String loadAutomaticBackup() {
-            File file = new File(
-                    MainActivity.this.getFilesDir(),
-                    "garden-database-backup.json"
-            );
+            AtomicFile backup = new AtomicFile(
+                    new File(MainActivity.this.getFilesDir(), "garden-database-backup.json"));
 
-            if (!file.isFile() || file.length() > 4000000) {
-                return "";
-            }
-
-            try (FileInputStream input = new FileInputStream(file);
+            try (InputStream input = backup.openRead();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-
                 byte[] buffer = new byte[8192];
                 int count;
-
                 while ((count = input.read(buffer)) != -1) {
                     output.write(buffer, 0, count);
+                    if (output.size() > 4_000_000) {
+                        Log.e(TAG, "Автоматическая копия превышает допустимый размер");
+                        return "";
+                    }
                 }
-
                 return output.toString("UTF-8");
-
             } catch (Exception error) {
+                Log.w(TAG, "Не удалось прочитать автоматическую резервную копию", error);
                 return "";
             }
         }
