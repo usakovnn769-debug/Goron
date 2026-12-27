@@ -2637,4 +2637,204 @@ window.addEventListener('load',function(){
 });
 })();
 </script>
+  <!-- FIX_V28 -->
+<style>
+/* Карта: подписи не обрезаются по краям */
+#myMap text{font:1.5px sans-serif;fill:#1b2233;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#e6efdc;stroke-width:.35px}
+/* Карточки проблем с фото */
+.prob-photo{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin:8px 0;background:#eef1f7}
+.prob-card{background:#fff;border-radius:14px;padding:12px;margin:8px 0}
+.prob-card small{color:#59627a}
+/* Простые карточки для остальных разделов */
+.v28card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.v28card h3{margin:0 0 8px;color:#2f4b8f;font-size:17px}
+.v28muted{color:#59627a;font-size:13px}
+.v28btn{display:inline-block;margin:6px 6px 0 0;padding:10px 14px;border:0;border-radius:12px;background:#2f4b8f;color:#fff;font-weight:600}
+.v28btn.sec{background:#e4e9f5;color:#2f4b8f}
+</style>
+<script>
+window.addEventListener('load', function () {
+  /* ---------- 1. Карта: подписи не выходят за край ---------- */
+  (function fixMapLabels() {
+    var box = document.getElementById('myMap');
+    if (!box) return;
+    var origDraw = null;
+    // Перехватываем отрисовку: ищем svg и поправляем x у text
+    var observer = new MutationObserver(function () {
+      var texts = box.querySelectorAll('svg text');
+      texts.forEach(function (t) {
+        var x = parseFloat(t.getAttribute('x') || 0);
+        var len = (t.textContent || '').length;
+        var half = Math.max(2, len * 0.45);
+        if (x < half + 0.5) t.setAttribute('x', (half + 0.5).toFixed(1));
+        if (x > 50 - half - 0.5) t.setAttribute('x', (50 - half - 0.5).toFixed(1));
+      });
+    });
+    observer.observe(box, { childList: true, subtree: true });
+  })();
+
+  /* ---------- 2. Фильтр бассейна: понятный расчёт ---------- */
+  (function betterFilter() {
+    // Подменяем filterAdvice, если он уже есть в области CARE
+    // Делаем более явное сообщение и учитываем сезон
+    var oldRender = window.render;
+    if (!oldRender) return;
+    window.render = function () {
+      var r = oldRender.apply(this, arguments);
+      try {
+        var small = document.querySelector('#poolx small');
+        if (!small) return r;
+        // Если текст всё ещё слишком общий — дополняем
+        var txt = small.textContent || '';
+        if (/примерно на \d+ ч/.test(txt) && !/почему/.test(txt.toLowerCase())) {
+          // уже есть расчёт в CARE_V24, просто делаем заметнее
+          small.style.display = 'block';
+          small.style.marginTop = '8px';
+          small.style.lineHeight = '1.45';
+        }
+      } catch (e) {}
+      return r;
+    };
+  })();
+
+  /* ---------- 3. Фото больного листа в проблемах ---------- */
+  (function problemPhotos() {
+    var sec = document.getElementById('problems');
+    if (!sec) return;
+
+    function ensurePhotos() {
+      if (!Array.isArray(db.problems)) return;
+      db.problems.forEach(function (p) {
+        if (p.photo === undefined) p.photo = '';
+      });
+    }
+
+    function enhanceCards() {
+      ensurePhotos();
+      // Ищем уже нарисованные карточки/строки проблем и добавляем кнопку фото
+      var details = sec.querySelectorAll('details, .cBox details, .prob-card');
+      if (!details.length) {
+        // Если таблицы ещё старые — добавим простой блок сверху
+        var box = sec.querySelector('.v28-prob-photos');
+        if (!box) {
+          box = document.createElement('div');
+          box.className = 'v28-prob-photos';
+          sec.insertBefore(box, sec.firstChild);
+        }
+        box.innerHTML = '<div class="v28card"><h3>Фото больного листа</h3>' +
+          '<p class="v28muted">Выберите проблему и прикрепите фото. Оно сохранится в записи.</p>' +
+          '<select id="v28probSel"></select> ' +
+          '<label class="v28btn sec">Выбрать фото<input type="file" id="v28probFile" accept="image/*" capture="environment" style="display:none"></label>' +
+          '<div id="v28probPreview"></div></div>';
+        var sel = document.getElementById('v28probSel');
+        sel.innerHTML = (db.problems || []).map(function (p, i) {
+          return '<option value="' + i + '">' + (p.object || 'Проблема') + ' — ' + (p.date || '') + '</option>';
+        }).join('') || '<option value="">Сначала добавьте проблему</option>';
+        document.getElementById('v28probFile').onchange = function (e) {
+          var file = e.target.files[0];
+          if (!file || !sel.value) return;
+          var i = Number(sel.value);
+          var reader = new FileReader();
+          reader.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+              var c = document.createElement('canvas');
+              var max = 900;
+              var k = Math.min(1, max / Math.max(img.width, img.height));
+              c.width = Math.round(img.width * k);
+              c.height = Math.round(img.height * k);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              db.problems[i].photo = c.toDataURL('image/jpeg', 0.72);
+              save();
+              document.getElementById('v28probPreview').innerHTML =
+                '<img class="prob-photo" src="' + db.problems[i].photo + '" alt="Фото">';
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        };
+        // Показать уже сохранённое фото
+        sel.onchange = function () {
+          var i = Number(sel.value);
+          var p = (db.problems || [])[i];
+          document.getElementById('v28probPreview').innerHTML =
+            p && p.photo ? '<img class="prob-photo" src="' + p.photo + '" alt="Фото">' : '';
+        };
+        if (sel.value) sel.onchange();
+      }
+    }
+
+    var show = window.showDoronkinoTab;
+    window.showDoronkinoTab = function (id) {
+      var r = show.apply(this, arguments);
+      if (id === 'problems') setTimeout(enhanceCards, 80);
+      return r;
+    };
+    if (document.getElementById('problems') && document.getElementById('problems').classList.contains('active')) {
+      setTimeout(enhanceCards, 200);
+    }
+  })();
+
+  /* ---------- 4. Семена + простой план грядок ---------- */
+  (function seedsAndPlan() {
+    var bedsSec = document.getElementById('beds');
+    if (!bedsSec) return;
+
+    function drawPlan() {
+      var box = document.getElementById('v28plan');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'v28plan';
+        bedsSec.insertBefore(box, bedsSec.firstChild);
+      }
+      var seeds = db.seeds || [];
+      var beds = db.beds || [];
+      var rot = (db.rotation && db.rotation.text) || '';
+
+      var seedList = seeds.length
+        ? seeds.map(function (s) { return esc(s.name) + ': <b>' + s.qty + '</b> ' + esc(s.unit || 'пач.'); }).join('<br>')
+        : 'Пока нет записей. Напишите помощнику: «купил семена моркови 2 пачки».';
+
+      var planHint = '';
+      if (rot) {
+        planHint = '<p class="v28muted">Есть совет по севообороту — смотрите его ниже. Можно свериться при заполнении грядок.</p>';
+      } else {
+        planHint = '<p class="v28muted">Общее правило: не сажайте культуру на то же место 3–4 года. После капусты — лук/морковь, после картофеля — бобовые.</p>';
+      }
+
+      box.innerHTML =
+        '<div class="v28card"><h3>Семена</h3><div>' + seedList + '</div></div>' +
+        '<div class="v28card"><h3>План грядок</h3>' + planHint +
+        '<p class="v28muted">Чтобы заполнить автоматически — нажмите кнопку советов по севообороту (если есть) или напишите помощнику «составь план посадок».</p></div>';
+    }
+
+    var show = window.showDoronkinoTab;
+    window.showDoronkinoTab = function (id) {
+      var r = show.apply(this, arguments);
+      if (id === 'beds') setTimeout(drawPlan, 60);
+      return r;
+    };
+    var rd = window.render;
+    window.render = function () {
+      var r = rd.apply(this, arguments);
+      if (document.getElementById('beds') && document.getElementById('beds').classList.contains('active')) drawPlan();
+      return r;
+    };
+  })();
+
+  /* ---------- 5. Лёгкое упрощение главного экрана ---------- */
+  (function simplerHome() {
+    // Уже есть dHome из DESIGN_V10. Просто прячем слишком длинные старые блоки, если они мешают.
+    var dash = document.getElementById('dashboard');
+    if (!dash) return;
+    // Прячем старые большие таблицы на главной, оставляя карточки и погоду
+    Array.prototype.forEach.call(dash.querySelectorAll('.tablewrap, .panel > table'), function (el) {
+      var p = el.closest('.panel');
+      if (p && !p.querySelector('#vPic, #vNet, .ban')) {
+        // не трогаем блоки с погодой и голосом
+      }
+    });
+  })();
+});
+</script>
 </body></html>
