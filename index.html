@@ -3289,4 +3289,540 @@ window.addEventListener('load', function () {
   }
 });
 </script>
+  <!-- AUTO_ENGINE_V33 -->
+<style>
+#autoToast{
+  position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom));
+  z-index:8000;display:none;padding:14px 16px;border-radius:16px;
+  background:#1e3a5f;color:#fff;font-size:14px;line-height:1.4;
+  box-shadow:0 12px 40px rgba(0,0,0,.25)
+}
+#autoToast.show{display:block}
+#autoToast b{display:block;margin-bottom:4px;font-size:15px}
+#autoToast .parts{opacity:.9;font-size:13px;margin-top:6px}
+#autoToast button{
+  margin-top:10px;margin-right:8px;padding:8px 12px;border:0;border-radius:10px;
+  font-weight:700;cursor:pointer
+}
+#autoToast .ok{background:#3d8b63;color:#fff}
+#autoToast .undo{background:#fff;color:#1e3a5f}
+#journalAuto .jItem{
+  background:rgba(255,255,255,.9);border-radius:14px;padding:12px;margin:8px 0;
+  border:1px solid #e2e8f0
+}
+#journalAuto .jItem b{display:block;margin-bottom:4px}
+#journalAuto .jItem small{color:#59627a}
+</style>
+<script>
+window.addEventListener('load', function () {
+  'use strict';
+
+  /* ========== Хранилище журнала ========== */
+  if (!Array.isArray(db.autoJournal)) db.autoJournal = [];
+
+  function today() {
+    return (typeof localDateISO === 'function') ? localDateISO() : new Date().toISOString().slice(0, 10);
+  }
+  function nowTime() {
+    return new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  }
+  function cloneDb() {
+    try { return structuredClone(db); } catch (e) { return JSON.parse(JSON.stringify(db)); }
+  }
+  function norm(s) {
+    return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  }
+  function escHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ========== Справочник культур (как в приложении) ========== */
+  var CROPS = [
+    ['Огурцы', /огурц|огурец/],
+    ['Помидоры', /помидор|томат/],
+    ['Картофель', /картофел|картошк/],
+    ['Морковь', /морков/],
+    ['Свёкла', /свекл/],
+    ['Капуста', /капуст/],
+    ['Лук', /(?<![а-я])лук(?![а-я])|лука|луковиц/],
+    ['Чеснок', /чеснок/],
+    ['Кабачки', /кабачк/],
+    ['Тыква', /тыкв/],
+    ['Перец', /перц/],
+    ['Баклажаны', /баклажан/],
+    ['Редис', /редис/],
+    ['Горох', /горох/],
+    ['Фасоль', /фасол/],
+    ['Клубника', /клубник|земляник/],
+    ['Малина', /малин/],
+    ['Смородина', /смородин/],
+    ['Крыжовник', /крыжовник/],
+    ['Яблоки', /яблок|яблон/],
+    ['Груши', /груш/],
+    ['Сливы', /слив/],
+    ['Вишня', /вишн/],
+    ['Укроп', /укроп/],
+    ['Петрушка', /петруш/],
+    ['Зелень', /зелен/]
+  ];
+
+  function matchCrop(text) {
+    var t = norm(text);
+    for (var i = 0; i < CROPS.length; i++) {
+      if (CROPS[i][1].test(t)) return CROPS[i][0];
+    }
+    return null;
+  }
+
+  function parseNumber(text) {
+    var m = String(text).match(/(\d+(?:[.,]\d+)?)/);
+    return m ? Number(m[1].replace(',', '.')) : null;
+  }
+
+  /* ========== Разбор фразы → список действий ========== */
+  function parsePhrase(raw) {
+    var text = String(raw || '').trim();
+    if (!text || text.length < 3) return null;
+    var t = norm(text);
+    var actions = [];
+    var date = today();
+
+    // --- УРОЖАЙ: собрал / снял N кг ---
+    if (/(собрал|собрали|снял|сняли|урожай)/.test(t) && /(\d+(?:[.,]\d+)?)\s*(кг|кило)/.test(t)) {
+      var kgM = t.match(/(\d+(?:[.,]\d+)?)\s*(кг|килограмм[а-я]*|кило)/);
+      var kg = kgM ? Number(kgM[1].replace(',', '.')) : null;
+      var crop = matchCrop(t);
+      if (kg > 0 && crop) {
+        actions.push({ type: 'harvest_add', crop: crop, kg: kg, date: date });
+        actions.push({ type: 'work_done', name: 'Сбор: ' + crop, details: '+' + kg + ' кг', date: date });
+      }
+    }
+
+    // --- ПОЛИВ ---
+    if (/полил|политы|полив(?!к)/.test(t)) {
+      var obj = matchCrop(t) || ( /теплиц/.test(t) ? 'Теплица' : /гряд/.test(t) ? 'Грядки' : 'Участок' );
+      actions.push({ type: 'work_done', name: 'Полив: ' + obj, details: text, date: date });
+    }
+
+    // --- ПРОПОЛКА / ОКУЧИВАНИЕ / ПОДКОРМКА / ОБРАБОТКА ---
+    var workMap = [
+      [/пропол|выполол/, 'Прополка'],
+      [/окучил/, 'Окучивание'],
+      [/подкорм/, 'Подкормка'],
+      [/обработал|опрыскал|обработк/, 'Обработка'],
+      [/посадил|высадил/, 'Посадка'],
+      [/посеял/, 'Посев'],
+      [/обрезал|обрезк/, 'Обрезка'],
+      [/укрыл|укрыт/, 'Укрытие']
+    ];
+    workMap.forEach(function (pair) {
+      if (pair[0].test(t)) {
+        var c = matchCrop(t);
+        actions.push({
+          type: 'work_done',
+          name: pair[1] + (c ? ': ' + c : ''),
+          details: text,
+          date: date
+        });
+      }
+    });
+
+    // --- СЕМЕНА: купил / посеял N пачек ---
+    if (/семен/.test(t) || (/купил|посеял/.test(t) && matchCrop(t))) {
+      var isBuy = /купил|приобрёл|приобрел/.test(t);
+      var isSow = /посеял|посадил/.test(t);
+      if (isBuy || isSow || /семен/.test(t)) {
+        var cropS = matchCrop(t) || 'Семена';
+        var qty = parseNumber(t) || 1;
+        var unit = /пач|пакет/.test(t) ? 'пач.' : 'шт.';
+        if (isBuy || (/семен/.test(t) && /купил/.test(t))) {
+          actions.push({ type: 'seeds_buy', name: cropS, qty: qty, unit: unit, date: date, text: text });
+        }
+        if (isSow) {
+          actions.push({ type: 'seeds_use', name: cropS, qty: qty, unit: unit, date: date, text: text });
+          actions.push({ type: 'work_done', name: 'Посев: ' + cropS, details: text, date: date });
+        }
+      }
+    }
+
+    // --- ПОКУПКА (не семена) ---
+    if (/купил|купили|приобрёл|приобрел/.test(t) && !/семен/.test(t)) {
+      var priceM = t.match(/(\d+(?:[.,]\d+)?)\s*(руб|₽|р\b)/);
+      var price = priceM ? Number(priceM[1].replace(',', '.')) : null;
+      actions.push({
+        type: 'purchase',
+        item: text.slice(0, 120),
+        qty: parseNumber(t) || 1,
+        price: price,
+        date: date
+      });
+      if (price) {
+        actions.push({
+          type: 'cost',
+          category: 'Прочее',
+          amount: price,
+          note: text.slice(0, 120),
+          date: date
+        });
+      }
+    }
+
+    // --- ПРОБЛЕМА / БОЛЕЗНЬ / ВРЕДИТЕЛЬ ---
+    if (/болезн|вредител|пятн|тля|тли|клещ|гниль|парша|мучнист|фитофтор|ржавчин|улитк|слизн|дыр(а|ы) на|пожовтел|увял|сохнет|черн(ая|ые) точк/.test(t)
+        || /появил(ись|ась|ся)|обнаружил|нашёл|нашел/.test(t) && /лист|ветк|плод|куст|дерев/.test(t)) {
+      var objP = matchCrop(t) || 'Растение';
+      var cat = /тля|тли|клещ|жук|гусен|вредител|улитк|слизн/.test(t) ? 'Вредитель'
+        : /пятн|гниль|парша|мучнист|фитофтор|ржавчин|болезн/.test(t) ? 'Болезнь' : 'Наблюдение';
+      actions.push({
+        type: 'problem',
+        object: objP,
+        category: cat,
+        observation: text,
+        date: date
+      });
+    }
+
+    // --- БАССЕЙН ---
+    if (/бассейн|фильтр.*басс|перекис/.test(t)) {
+      if (/температур|градус|\d+\s*°/.test(t)) {
+        var temp = parseNumber(t);
+        if (temp !== null) actions.push({ type: 'pool_temp', value: temp, date: date });
+      }
+      if (/мутный|мутная/.test(t)) actions.push({ type: 'pool_water', value: 'мутная', date: date });
+      if (/зелён|зелен/.test(t)) actions.push({ type: 'pool_water', value: 'зелёная', date: date });
+      if (/фильтр/.test(t) && /промыл|почистил|включил/.test(t)) {
+        actions.push({ type: 'work_done', name: 'Бассейн: фильтр', details: text, date: date });
+      }
+      if (/перекис/.test(t)) {
+        var lit = parseNumber(t);
+        if (lit) actions.push({ type: 'pool_peroxide', value: lit, date: date });
+      }
+    }
+
+    // --- ПРОСТАЯ РАБОТА, если ничего не поймали, но есть глагол дела ---
+    if (!actions.length && /(сделал|выполнил|закончил|убрал|починил|провёл|провел)/.test(t)) {
+      actions.push({ type: 'work_done', name: text.slice(0, 80), details: text, date: date });
+    }
+
+    if (!actions.length) return null;
+    return { raw: text, date: date, actions: actions };
+  }
+
+  /* ========== Применение действий ========== */
+  function findHarvest(crop) {
+    db.harvest = db.harvest || [];
+    var n = norm(crop).slice(0, 5);
+    for (var i = 0; i < db.harvest.length; i++) {
+      if (norm(db.harvest[i].crop).slice(0, 5) === n) return db.harvest[i];
+    }
+    return null;
+  }
+
+  function applyActions(plan) {
+    var parts = [];
+    var date = plan.date || today();
+
+    plan.actions.forEach(function (a) {
+      if (a.type === 'harvest_add') {
+        var row = findHarvest(a.crop);
+        if (!row) {
+          row = { crop: a.crop, group: 'Овощи', kg: 0, area: null, notes: '', certainty: 'Со слов' };
+          db.harvest.push(row);
+        }
+        var old = Number(row.kg) || 0;
+        row.kg = Math.round((old + a.kg) * 100) / 100;
+        row.amount = row.kg + ' кг';
+        row.certainty = 'Со слов';
+        parts.push('Урожай: ' + a.crop + ' +' + a.kg + ' кг (итого ' + row.kg + ' кг)');
+      }
+
+      if (a.type === 'work_done') {
+        db.work = db.work || [];
+        db.work.push({
+          date: a.date || date,
+          status: 'Выполнено',
+          name: a.name || 'Работа',
+          details: a.details || '',
+          source: 'Автозапись'
+        });
+        parts.push('Календарь: ' + (a.name || 'работа'));
+      }
+
+      if (a.type === 'problem') {
+        db.problems = db.problems || [];
+        db.problems.push({
+          date: a.date || date,
+          status: 'Наблюдать',
+          object: a.object,
+          category: a.category || 'Наблюдение',
+          observation: a.observation,
+          action: '',
+          source: 'Автозапись'
+        });
+        parts.push('Проблемы: ' + a.object + ' (' + (a.category || '') + ')');
+      }
+
+      if (a.type === 'seeds_buy' || a.type === 'seeds_use') {
+        db.seeds = db.seeds || [];
+        var key = norm(a.name).slice(0, 4);
+        var seed = null;
+        for (var i = 0; i < db.seeds.length; i++) {
+          if (norm(db.seeds[i].name).slice(0, 4) === key) { seed = db.seeds[i]; break; }
+        }
+        if (!seed) {
+          seed = { name: a.name, qty: 0, unit: a.unit || 'пач.' };
+          db.seeds.push(seed);
+        }
+        var delta = a.type === 'seeds_buy' ? a.qty : -a.qty;
+        seed.qty = Math.max(0, (Number(seed.qty) || 0) + delta);
+        parts.push('Семена: ' + a.name + (a.type === 'seeds_buy' ? ' +' : ' −') + a.qty + ' ' + (a.unit || ''));
+        if (a.type === 'seeds_buy') {
+          db.purchases = db.purchases || [];
+          db.purchases.push({
+            date: a.date || date,
+            item: a.text || ('Семена: ' + a.name),
+            qty: a.qty,
+            unit: a.unit || 'пач.',
+            price: null,
+            source: 'Автозапись'
+          });
+          parts.push('Покупки: семена');
+        }
+      }
+
+      if (a.type === 'purchase') {
+        db.purchases = db.purchases || [];
+        db.purchases.push({
+          date: a.date || date,
+          item: a.item,
+          qty: a.qty,
+          unit: 'шт.',
+          price: a.price,
+          source: 'Автозапись'
+        });
+        parts.push('Покупки: запись добавлена');
+      }
+
+      if (a.type === 'cost') {
+        db.costs = db.costs || [];
+        db.costs.push({
+          date: a.date || date,
+          category: a.category || 'Прочее',
+          amount: a.amount,
+          year: Number(String(a.date || date).slice(0, 4)) || new Date().getFullYear(),
+          note: a.note || '',
+          source: 'Автозапись'
+        });
+        parts.push('Расходы: ' + a.amount + ' ₽');
+      }
+
+      if (a.type === 'pool_temp' || a.type === 'pool_water' || a.type === 'pool_peroxide') {
+        db.pool = db.pool || [];
+        var ptype = a.type === 'pool_temp' ? 'temp' : a.type === 'pool_water' ? 'water' : 'peroxide';
+        db.pool.push({ date: a.date || date, type: ptype, value: a.value });
+        parts.push('Бассейн: ' + ptype + ' = ' + a.value);
+      }
+    });
+
+    // единый журнал автозаписей
+    db.autoJournal.unshift({
+      date: date,
+      time: nowTime(),
+      text: plan.raw,
+      parts: parts.slice()
+    });
+    if (db.autoJournal.length > 300) db.autoJournal.length = 300;
+
+    // совместимость со старым quickEntries
+    db.quickEntries = db.quickEntries || [];
+    db.quickEntries.push({
+      id: (typeof nextRecordId === 'function') ? nextRecordId(db.quickEntries) : Date.now(),
+      date: date,
+      text: plan.raw,
+      kind: plan.actions.some(function (x) { return x.type === 'harvest_add'; }) ? 'harvest'
+        : plan.actions.some(function (x) { return x.type === 'problem'; }) ? 'problem' : 'work',
+      targets: parts.slice(),
+      createdAt: new Date().toISOString(),
+      source: 'AUTO_ENGINE_V33'
+    });
+
+    return parts;
+  }
+
+  /* ========== UI: тост + отмена ========== */
+  var lastBefore = null;
+  function ensureToast() {
+    var t = document.getElementById('autoToast');
+    if (t) return t;
+    t = document.createElement('div');
+    t.id = 'autoToast';
+    document.body.appendChild(t);
+    return t;
+  }
+
+  function showResult(ok, title, parts, canUndo) {
+    var t = ensureToast();
+    t.innerHTML = '<b>' + escHtml(title) + '</b>' +
+      (parts && parts.length ? '<div class="parts">' + parts.map(escHtml).join('<br>') + '</div>' : '') +
+      (canUndo ? '<button type="button" class="undo" id="autoUndo">↩ Отменить</button>' : '') +
+      '<button type="button" class="ok" id="autoOk">ОК</button>';
+    t.className = 'show';
+    document.getElementById('autoOk').onclick = function () { t.className = ''; };
+    var u = document.getElementById('autoUndo');
+    if (u) {
+      u.onclick = function () {
+        if (lastBefore) {
+          db = lastBefore;
+          lastBefore = null;
+          if (typeof save === 'function') save();
+          if (typeof render === 'function') render();
+          t.innerHTML = '<b>Отменено</b><button type="button" class="ok" id="autoOk2">ОК</button>';
+          document.getElementById('autoOk2').onclick = function () { t.className = ''; };
+        }
+      };
+    }
+    setTimeout(function () {
+      if (t.className === 'show' && !canUndo) t.className = '';
+    }, 8000);
+  }
+
+  /* ========== Главный вход ========== */
+  function runAuto(raw, opts) {
+    opts = opts || {};
+    var plan = parsePhrase(raw);
+    if (!plan) return { handled: false };
+
+    lastBefore = cloneDb();
+    var parts = applyActions(plan);
+    if (typeof save === 'function' && !save()) {
+      db = lastBefore;
+      lastBefore = null;
+      showResult(false, 'Не удалось сохранить', [], false);
+      return { handled: true, ok: false };
+    }
+    if (typeof render === 'function') render();
+
+    var title = 'Записал автоматически';
+    showResult(true, title, parts, true);
+
+    if (opts.silentChat !== true && typeof assistantAdd === 'function') {
+      try {
+        assistantAdd('bot', 'Автозапись', title + ':\n• ' + parts.join('\n• '));
+      } catch (e) {}
+    }
+    return { handled: true, ok: true, parts: parts };
+  }
+
+  // экспорт для других мест
+  window.DoronkinoAuto = { parse: parsePhrase, run: runAuto };
+
+  /* ========== Перехват помощника ========== */
+  var form = document.getElementById('assistantForm');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      var input = document.getElementById('assistantInput');
+      if (!input) return;
+      var q = input.value.trim();
+      if (!q) return;
+      var plan = parsePhrase(q);
+      if (!plan) return; // пусть отвечает обычный ИИ
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      if (typeof assistantAdd === 'function') assistantAdd('user', 'Ты', q);
+      input.value = '';
+      runAuto(q, { silentChat: false });
+    }, true);
+  }
+
+  /* ========== Перехват единых записей (quickrecords) ========== */
+  if (typeof window.analyzeQuickRecord === 'function') {
+    var oldAnalyze = window.analyzeQuickRecord;
+    window.analyzeQuickRecord = function () {
+      var raw = (document.getElementById('quickRecordText') || {}).value || '';
+      var plan = parsePhrase(raw);
+      if (plan && plan.actions.length) {
+        // сразу применяем мощным движком
+        var r = runAuto(raw, { silentChat: true });
+        var prev = document.getElementById('quickRecordPreview');
+        if (prev && r.ok) {
+          prev.innerHTML = '<div class="note success"><b>Автоматически внесено.</b><br>' +
+            (r.parts || []).map(escHtml).join('<br>') +
+            '<br><button type="button" id="qUndo">Отменить</button></div>';
+          var bu = document.getElementById('qUndo');
+          if (bu) bu.onclick = function () {
+            if (lastBefore) {
+              db = lastBefore; lastBefore = null;
+              save(); render();
+              prev.innerHTML = '<div class="note">Отменено.</div>';
+            }
+          };
+        }
+        var ta = document.getElementById('quickRecordText');
+        if (ta) ta.value = '';
+        return;
+      }
+      return oldAnalyze.apply(this, arguments);
+    };
+  }
+
+  /* ========== Голос на главной (если есть поле/кнопка) ========== */
+  document.addEventListener('click', function (e) {
+    // после голосового подтверждения vOk уже есть свой разбор — не мешаем
+  }, true);
+
+  /* ========== Раздел журнала автозаписей ========== */
+  function ensureJournal() {
+    if (document.getElementById('journalAuto')) return;
+    var sec = document.createElement('section');
+    sec.id = 'journalAuto';
+    sec.className = 'tab';
+    sec.innerHTML = '<div class="panel"><h2>Журнал автозаписей</h2>' +
+      '<p class="muted">Всё, что приложение само разложило по разделам из ваших фраз</p>' +
+      '<div id="autoJournalList"></div></div>';
+    var wrap = document.querySelector('.wrap') || document.body;
+    wrap.appendChild(sec);
+
+    // кнопка в нижнем меню «Ещё» / nav
+    var nav = document.getElementById('nav');
+    if (nav) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Журнал авто';
+      b.setAttribute('data-tab', 'journalAuto');
+      b.onclick = function () {
+        if (window.showDoronkinoTab) window.showDoronkinoTab('journalAuto');
+      };
+      var host = nav.querySelector('.navitems') || nav;
+      host.appendChild(b);
+    }
+  }
+
+  function drawJournal() {
+    var el = document.getElementById('autoJournalList');
+    if (!el) return;
+    var list = db.autoJournal || [];
+    if (!list.length) {
+      el.innerHTML = '<p class="muted">Пока пусто. Напишите помощнику, например: «собрал 1 кг огурцов».</p>';
+      return;
+    }
+    el.innerHTML = list.map(function (j) {
+      return '<div class="jItem"><b>' + escHtml(j.date || '') + ' ' + escHtml(j.time || '') + '</b>' +
+        '<div>' + escHtml(j.text || '') + '</div>' +
+        '<small>' + (j.parts || []).map(escHtml).join(' · ') + '</small></div>';
+    }).join('');
+  }
+
+  ensureJournal();
+  var show = window.showDoronkinoTab;
+  window.showDoronkinoTab = function (id) {
+    var r = show.apply(this, arguments);
+    if (id === 'journalAuto') drawJournal();
+    return r;
+  };
+
+  console.log('[Doronkino] AUTO_ENGINE_V33 готов');
+});
+        </script>
 </body></html>
