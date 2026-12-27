@@ -3063,4 +3063,230 @@ window.addEventListener('load', function () {
 
 });
 </script>
+  <!-- DESIGN_WOW_V30 -->
+<style>
+/* ===== Общий фон и типографика ===== */
+html, body {
+  background: linear-gradient(165deg, #e8eef8 0%, #f3f0ea 45%, #e9f2e8 100%) !important;
+  color: #1a2332 !important;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+body { padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important; }
+
+/* Шапка */
+header[data-ui], header {
+  background: linear-gradient(135deg, #1e3a5f 0%, #2f6b4f 100%) !important;
+  border-radius: 0 0 28px 28px !important;
+  padding: 22px 20px 20px !important;
+  box-shadow: 0 12px 40px rgba(30,58,95,.25) !important;
+}
+header h1, header[data-ui] h1 {
+  font-size: 30px !important;
+  font-weight: 800 !important;
+  letter-spacing: -.5px !important;
+  margin: 0 !important;
+}
+header p { opacity: .9 !important; }
+
+/* Карточки — стекло + мягкая тень */
+.panel, .card, .v28card, .v29item, .v29filter, .metric,
+#dHome button, .cBox details {
+  background: rgba(255,255,255,.82) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,.7) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 8px 28px rgba(30,50,80,.08) !important;
+}
+.panel { padding: 18px !important; }
+
+/* Заголовки */
+h2, .panel h2, .v28card h3 {
+  color: #1e3a5f !important;
+  font-weight: 800 !important;
+  letter-spacing: -.3px !important;
+}
+
+/* Кнопки */
+button.primary, .v28btn, .v29add, .actions button.primary {
+  background: linear-gradient(135deg, #2f6b4f, #3d8b63) !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  padding: 12px 18px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 18px rgba(47,107,79,.3) !important;
+}
+button.primary:active, .v29add:active { transform: scale(.97); }
+
+/* Главный экран — крупные плитки */
+#dHome {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 12px !important;
+  margin: 14px 0 18px !important;
+}
+#dHome button {
+  text-align: left !important;
+  padding: 18px 16px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  min-height: 88px !important;
+  transition: transform .15s, box-shadow .15s !important;
+}
+#dHome button span {
+  display: block !important;
+  font-size: 32px !important;
+  margin-bottom: 8px !important;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.1));
+}
+#dHome button:first-child {
+  grid-column: 1 / -1 !important;
+  background: linear-gradient(135deg, #d4502a, #e87a4a) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: 0 10px 28px rgba(212,80,42,.35) !important;
+}
+#dHome button:active { transform: scale(.98); }
+
+/* Нижняя панель — «плавающая» */
+#dBar {
+  left: 12px !important;
+  right: 12px !important;
+  bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+  border-radius: 22px !important;
+  background: rgba(255,255,255,.92) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid rgba(255,255,255,.8) !important;
+  box-shadow: 0 12px 40px rgba(20,40,70,.18) !important;
+  padding: 8px 6px !important;
+}
+#dBar button {
+  border-radius: 16px !important;
+  color: #6b7280 !important;
+  font-weight: 600 !important;
+}
+#dBar button.on {
+  background: linear-gradient(135deg, #e8f0ff, #e6f5ec) !important;
+  color: #1e3a5f !important;
+  font-weight: 800 !important;
+}
+#dBar span { font-size: 22px !important; }
+
+/* Баннеры разделов */
+.ban {
+  border-radius: 22px !important;
+  padding: 20px 18px !important;
+  margin-bottom: 14px !important;
+  color: #fff !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,.15) !important;
+}
+.ban h1 { font-size: 26px !important; margin: 4px 0 !important; font-weight: 800 !important; }
+.ban span { font-size: 28px !important; }
+
+/* Фильтр бассейна — акцент */
+.v29filter {
+  background: linear-gradient(145deg, #e8f7fc, #f0faf5) !important;
+  border: 2px solid #7ec8e3 !important;
+  border-radius: 22px !important;
+  padding: 18px !important;
+}
+.v29filter .hours {
+  font-size: 36px !important;
+  background: linear-gradient(135deg, #1e3a5f, #2f6b4f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+/* Карточки списков */
+.v29item, .cBox details {
+  transition: transform .12s, box-shadow .12s;
+}
+.v29item:active, .cBox details[open] {
+  box-shadow: 0 12px 32px rgba(30,50,80,.12) !important;
+}
+
+/* Поля ввода */
+input, select, textarea {
+  border-radius: 12px !important;
+  border: 1px solid #d0d7e4 !important;
+  background: rgba(255,255,255,.9) !important;
+  padding: 11px 12px !important;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: #3d8b63 !important;
+  box-shadow: 0 0 0 3px rgba(61,139,99,.2) !important;
+}
+
+/* Карта */
+#myMap svg {
+  border-radius: 18px !important;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.06);
+}
+
+/* Помощник — пузыри */
+.assistant-msg.user {
+  background: linear-gradient(135deg, #d4edd8, #c5e6d0) !important;
+  border-radius: 18px 18px 4px 18px !important;
+}
+.assistant-msg.bot {
+  background: rgba(255,255,255,.9) !important;
+  border-radius: 18px 18px 18px 4px !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+/* Тёмная тема, если включена */
+body.dark {
+  background: linear-gradient(165deg, #0f1419, #152018) !important;
+  color: #e8ecf4 !important;
+}
+body.dark .panel, body.dark .card, body.dark .v28card, body.dark .v29item,
+body.dark #dHome button, body.dark #dBar {
+  background: rgba(30,36,48,.85) !important;
+  border-color: rgba(255,255,255,.08) !important;
+  color: #e8ecf4 !important;
+}
+body.dark h2, body.dark .v28card h3 { color: #a8c5ff !important; }
+
+/* Плавное появление */
+.tab.active, .panel, #dHome button {
+  animation: wowIn .28s ease-out;
+}
+@keyframes wowIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+</style>
+<script>
+window.addEventListener('load', function () {
+  // Лёгкий «вау» на главной: подпись под заголовком
+  try {
+    var h = document.querySelector('header h1, header[data-ui] h1');
+    if (h && !document.getElementById('wowSub')) {
+      var s = document.createElement('div');
+      s.id = 'wowSub';
+      s.style.cssText = 'margin-top:6px;font-size:13px;opacity:.85;letter-spacing:.3px';
+      s.textContent = 'Доронкино · ваш участок в кармане';
+      h.parentNode.insertBefore(s, h.nextSibling);
+    }
+  } catch (e) {}
+
+  // Активная кнопка нижней панели — плавнее
+  var bar = document.getElementById('dBar');
+  if (bar) {
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      Array.prototype.forEach.call(bar.querySelectorAll('button'), function (x) {
+        x.classList.remove('on');
+      });
+      if (b.dataset.go !== 'menu') b.classList.add('on');
+    });
+  }
+});
+</script>
 </body></html>
