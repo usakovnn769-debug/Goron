@@ -67,7 +67,7 @@ jobs:
           chmod 600 "$KEY_FILE"
           echo "DORONKINO_SIGNING_KEY_FILE=$KEY_FILE" >> "$GITHUB_ENV"
           echo "DORONKINO_SIGNING_PASSWORD=$SIGNING_PASSWORD" >> "$GITHUB_ENV"
-
+      - run: python3 android_patch.py
       - run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
